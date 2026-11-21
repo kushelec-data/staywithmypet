@@ -12,11 +12,12 @@ import { normalizeAvailabilityDates } from "@/lib/pet-availability";
 import { resolvedAvailability } from "@/lib/profile-details";
 import { resolveActiveMode } from "@/lib/profile-mode";
 import { createClient } from "@/lib/supabase";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 export function CalendarPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { t } = useLanguage();
   const copy = t.dashboardCalendar;
   const { user, loading: authLoading } = useAuth();
@@ -29,14 +30,25 @@ export function CalendarPageContent() {
   const [petsError, setPetsError] = useState<string | null>(null);
 
   const activeMode = profile ? resolveActiveMode(profile.role, profile.active_mode) : null;
+  const calendarParam = searchParams.get("calendar");
+  const calendarView =
+    calendarParam === "friend" && (profile?.role === "pet_friend" || profile?.role === "both")
+      ? "pet_friend"
+      : calendarParam === "pet" && (profile?.role === "pet_parent" || profile?.role === "both")
+        ? "pet_parent"
+        : activeMode;
 
   useEffect(() => {
     if (authLoading || profileLoading) return;
     if (!user) {
-      router.replace("/login?next=/dashboard/calendar");
+      const nextPath =
+        calendarParam === "friend" || calendarParam === "pet"
+          ? `/dashboard/calendar?calendar=${calendarParam}`
+          : "/dashboard/calendar";
+      router.replace(`/login?next=${encodeURIComponent(nextPath)}`);
       return;
     }
-    if (activeMode !== "pet_parent") return;
+    if (calendarView !== "pet_parent") return;
 
     let cancelled = false;
     setLoadingPets(true);
@@ -64,7 +76,7 @@ export function CalendarPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, profileLoading, user, activeMode, supabase, router]);
+  }, [authLoading, profileLoading, user, calendarView, calendarParam, supabase, router, copy.loadPetsError]);
 
   const selectedPet = useMemo(
     () => pets.find((p) => p.id === selectedPetId) ?? null,
@@ -83,7 +95,7 @@ export function CalendarPageContent() {
 
   return (
     <AccountLayout title={copy.pageTitle} description={copy.pageDescription}>
-      {activeMode === "pet_parent" ? (
+      {calendarView === "pet_parent" ? (
         <div className="space-y-4">
           {loadingPets ? (
             <p className="text-sm text-muted">{copy.loadingPets}</p>
@@ -141,7 +153,7 @@ export function CalendarPageContent() {
             </>
           )}
         </div>
-      ) : activeMode === "pet_friend" && user ? (
+      ) : calendarView === "pet_friend" && user ? (
         <div className="space-y-4">
           {friendAvailabilityDates.length === 0 ? (
             <p className="text-sm text-muted">{copy.noAvailabilityDates}</p>

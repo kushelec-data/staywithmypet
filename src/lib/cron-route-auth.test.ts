@@ -88,6 +88,28 @@ vi.mock("@/lib/role-selection-reminders/process", () => ({
   })),
 }));
 
+vi.mock("@/lib/calendar-reminders/process", () => ({
+  processCalendarReminders: vi.fn(async () => ({
+    ok: true,
+    campaignId: "calendar_reminder_v1",
+    dryRun: true,
+    stage2Approved: false,
+    stage3Approved: false,
+    recurringApproved: false,
+    expiredApproved: false,
+    processed: 0,
+    sent: 0,
+    skipped: 0,
+    failed: 0,
+    failedBeforeAcceptance: 0,
+    outcomeUnknown: 0,
+    stoppedComplete: 0,
+    capped: 0,
+    delayedCooldown: 0,
+    preview: [],
+  })),
+}));
+
 import {
   GET as bookingReviewGet,
   POST as bookingReviewPost,
@@ -123,11 +145,16 @@ import { processDueScheduledCampaigns } from "@/lib/email-campaigns/scheduled-se
 import { processProfileCompletionReminders } from "@/lib/profile-completion-reminders/process";
 import { processListingProfileCompletion } from "@/lib/listing-profile-completion/process";
 import { processRoleSelectionReminders } from "@/lib/role-selection-reminders/process";
+import { processCalendarReminders } from "@/lib/calendar-reminders/process";
 import { runWeeklyMatchmaking } from "@/lib/matchmaking/run-weekly";
 import {
   GET as roleSelectionGet,
   POST as roleSelectionPost,
 } from "@/app/api/cron/role-selection-reminders/route";
+import {
+  GET as calendarRemindersGet,
+  POST as calendarRemindersPost,
+} from "@/app/api/cron/calendar-reminders/route";
 
 describe("cron/internal route authorization", () => {
   const envBackup = { ...process.env };
@@ -142,6 +169,7 @@ describe("cron/internal route authorization", () => {
     vi.mocked(processProfileCompletionReminders).mockClear();
     vi.mocked(processListingProfileCompletion).mockClear();
     vi.mocked(processRoleSelectionReminders).mockClear();
+    vi.mocked(processCalendarReminders).mockClear();
     vi.mocked(runWeeklyMatchmaking).mockClear();
   });
 
@@ -345,5 +373,27 @@ describe("cron/internal route authorization", () => {
       ).status,
     ).toBe(200);
     expect(processRoleSelectionReminders).toHaveBeenCalledTimes(2);
+
+    expect(
+      (
+        await calendarRemindersGet(
+          new Request("https://example.com/api/cron/calendar-reminders", {
+            method: "GET",
+            headers,
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await calendarRemindersPost(
+          new Request("https://example.com/api/cron/calendar-reminders", {
+            method: "POST",
+            headers,
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(processCalendarReminders).toHaveBeenCalledTimes(2);
   });
 });
