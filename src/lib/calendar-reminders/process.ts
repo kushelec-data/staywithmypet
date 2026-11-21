@@ -255,12 +255,7 @@ export async function processCalendarReminders(input?: {
       continue;
     }
 
-    const uniqueExtra =
-      decision.stage === "recurring"
-        ? now.toISOString().slice(0, 10)
-        : decision.stage === "expired_calendar"
-          ? (decision.emailRole === "pet_parent" ? user.parentCalendarMaxDate : user.friendCalendarMaxDate)
-          : null;
+    const uniqueExtra = null;
 
     const claimed = await deps.claim({
       userId: user.userId,
