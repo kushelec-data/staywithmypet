@@ -17,7 +17,9 @@ import {
   deliveryStatusFromEmailEvent,
   deliveryStatusFromLegacyReminder,
 } from "./status";
+import { purgeExpiredOutgoingEmailBodies } from "./log";
 import {
+  bodiesVisibleForRetention,
   OUTGOING_EMAILS_TABLE,
   type HistoryPreview,
   type HistoryRow,
@@ -153,10 +155,12 @@ function reminderRow(input: {
 
 function outgoingRow(row: Record<string, unknown>): HistoryRow {
   const sentAt = str(row, "sent_at");
-  const retainUntil = str(row, "body_retain_until");
-  const purged = str(row, "body_purged_at");
-  const retainOk = retainUntil ? Date.parse(retainUntil) > Date.now() : true;
-  const html = retainOk && !purged ? str(row, "html_body") : null;
+  const html = bodiesVisibleForRetention({
+    bodyRetainUntil: str(row, "body_retain_until"),
+    bodyPurgedAt: str(row, "body_purged_at"),
+  })
+    ? str(row, "html_body")
+    : null;
   return {
     id: String(row.id),
     sourceTable: "outgoing_emails",
@@ -204,6 +208,7 @@ export async function outgoingLogTableReady(): Promise<boolean> {
 }
 
 export async function loadAllHistoryRows(): Promise<{ rows: HistoryRow[]; logTableReady: boolean }> {
+  await purgeExpiredOutgoingEmailBodies().catch(() => undefined);
   const [
     outgoing,
     calendar,
@@ -418,9 +423,14 @@ export async function loadHistoryPreview(source: string, id: string): Promise<Hi
   if (row.sourceTable === "outgoing_emails" && row.hasStoredBody) {
     const stored = await selectRows(OUTGOING_EMAILS_TABLE, ["id, html_body, text_body, body_kind, body_retain_until, body_purged_at"]);
     const match = stored.find((item) => String(item.id) === id);
-    const retainUntil = typeof match?.body_retain_until === "string" ? Date.parse(match.body_retain_until) : Infinity;
-    const purged = typeof match?.body_purged_at === "string";
-    if (match && retainUntil > Date.now() && !purged && typeof match.html_body === "string") {
+    if (
+      match &&
+      typeof match.html_body === "string" &&
+      bodiesVisibleForRetention({
+        bodyRetainUntil: typeof match.body_retain_until === "string" ? match.body_retain_until : null,
+        bodyPurgedAt: typeof match.body_purged_at === "string" ? match.body_purged_at : null,
+      })
+    ) {
       return {
         row,
         html: sanitizeHtmlForPreview(match.html_body),

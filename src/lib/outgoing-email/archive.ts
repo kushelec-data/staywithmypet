@@ -81,12 +81,13 @@ export async function archiveAcceptedMessage(input: {
 export async function probeSentForMessageId(messageId: string): Promise<{
   mailbox: string;
   present: boolean;
+  copies: number;
 }> {
   const normalized = normalizeMessageId(messageId);
   if (!normalized) throw new ImapError("missing_message_id");
   return withImapSession(async (session, mailbox) => {
     await session.select(mailbox);
-    const present = await session.hasMessageId(normalized);
-    return { mailbox, present };
+    const copies = await session.countMessageId(normalized);
+    return { mailbox, present: copies > 0, copies };
   });
 }

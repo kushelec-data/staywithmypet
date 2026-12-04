@@ -8,7 +8,7 @@ import { isOutgoingEmailLogEnabled } from "./config";
 import { looksLikePasswordResetOrAuthEmail, stripSensitiveEmailContent } from "./sanitize";
 import { neverMarkDeliveredFromSmtp } from "./status";
 import {
-  EMAIL_BODY_RETENTION_MS,
+  bodyRetainUntilIso,
   OUTGOING_EMAILS_TABLE,
   type OutgoingArchiveStatus,
   type OutgoingAudience,
@@ -79,7 +79,7 @@ export async function recordOutgoingEmail(input: OutgoingEmailWrite): Promise<{ 
     html_body: html || null,
     text_body: text || null,
     body_kind: sensitive ? "none" : (input.bodyKind ?? (html ? "snapshot" : "none")),
-    body_retain_until: new Date(now.getTime() + EMAIL_BODY_RETENTION_MS).toISOString(),
+    body_retain_until: bodyRetainUntilIso(now),
     from_header: input.fromHeader ?? null,
     smtp_message_id: input.smtpMessageId ?? null,
     smtp_response: input.smtpResponse ?? null,
@@ -110,7 +110,33 @@ export async function recordOutgoingEmail(input: OutgoingEmailWrite): Promise<{ 
     console.error("[outgoing-email] log failed", error.message);
     return { id: null, skipped: true };
   }
+  void purgeExpiredOutgoingEmailBodies().catch(() => undefined);
   return { id: data?.id ? String(data.id) : null, skipped: false };
+}
+
+export async function purgeExpiredOutgoingEmailBodies(): Promise<{ purged: number }> {
+  if (!isOutgoingEmailLogEnabled()) return { purged: 0 };
+  const admin = createAdminClient();
+  if (!admin) return { purged: 0 };
+  const now = new Date().toISOString();
+  const { data, error } = await admin
+    .from(OUTGOING_EMAILS_TABLE)
+    .update({
+      html_body: null,
+      text_body: null,
+      body_purged_at: now,
+      updated_at: now,
+    })
+    .lte("body_retain_until", now)
+    .is("body_purged_at", null)
+    .or("html_body.not.is.null,text_body.not.is.null")
+    .select("id");
+  if (error) {
+    if (isPostgrestError(error) && isMissingRelationError(error)) return { purged: 0 };
+    console.error("[outgoing-email] body purge failed", error.message);
+    return { purged: 0 };
+  }
+  return { purged: data?.length ?? 0 };
 }
 
 export async function updateOutgoingArchive(input: {

@@ -6,7 +6,7 @@ import {
   discoverSentMailbox,
   parseImapListLine,
   quoteImapString,
-  searchExists,
+  searchUids,
   type ImapMailbox,
 } from "./imap-protocol";
 
@@ -69,9 +69,13 @@ export class ImapSession {
   }
 
   async hasMessageId(messageId: string): Promise<boolean> {
+    return (await this.countMessageId(messageId)) > 0;
+  }
+
+  async countMessageId(messageId: string): Promise<number> {
     const tagged = await this.command(`UID SEARCH HEADER Message-ID ${quoteImapString(messageId)}`);
-    if (!tagged.ok) return false;
-    return searchExists(tagged.raw);
+    if (!tagged.ok) return 0;
+    return searchUids(tagged.raw).length;
   }
 
   async append(mailbox: string, raw: Buffer): Promise<void> {

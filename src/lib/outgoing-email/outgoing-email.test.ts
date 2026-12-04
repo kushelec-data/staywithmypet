@@ -6,7 +6,9 @@ import {
   parseImapListLine,
   quoteImapString,
   searchExists,
+  searchUids,
 } from "./imap-protocol";
+import { bodiesVisibleForRetention, bodyRetainUntilIso } from "./types";
 import { looksLikePasswordResetOrAuthEmail, stripSensitiveEmailContent } from "./sanitize";
 import { deliveryStatusFromSmtpOutcome, neverMarkDeliveredFromSmtp } from "./status";
 import { historyRowsToCsv } from "./csv";
@@ -157,6 +159,37 @@ describe("imap protocol", () => {
     expect(quoteImapString('a"b')).toBe('"a\\"b"');
     expect(searchExists("* SEARCH 12 18\r\nA0001 OK done")).toBe(true);
     expect(searchExists("* SEARCH\r\nA0001 OK done")).toBe(false);
+    expect(searchUids("* SEARCH 12 18\r\nA0001 OK done")).toEqual(["12", "18"]);
+  });
+});
+
+describe("body retention", () => {
+  it("stores a 24 calendar month retain-until timestamp", () => {
+    expect(bodyRetainUntilIso(new Date("2026-12-04T20:00:00.000Z"))).toBe("2028-12-04T20:00:00.000Z");
+  });
+
+  it("hides and treats bodies as purged after retain-until", () => {
+    expect(
+      bodiesVisibleForRetention({
+        bodyRetainUntil: "2028-12-04T20:00:00.000Z",
+        bodyPurgedAt: null,
+        now: Date.parse("2026-12-04T20:00:00.000Z"),
+      }),
+    ).toBe(true);
+    expect(
+      bodiesVisibleForRetention({
+        bodyRetainUntil: "2026-12-01T00:00:00.000Z",
+        bodyPurgedAt: null,
+        now: Date.parse("2026-12-04T20:00:00.000Z"),
+      }),
+    ).toBe(false);
+    expect(
+      bodiesVisibleForRetention({
+        bodyRetainUntil: "2028-12-04T20:00:00.000Z",
+        bodyPurgedAt: "2026-12-04T20:00:00.000Z",
+        now: Date.parse("2026-12-04T20:00:00.000Z"),
+      }),
+    ).toBe(false);
   });
 });
 

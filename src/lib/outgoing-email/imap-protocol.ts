@@ -39,9 +39,12 @@ export function normalizeMessageId(value: string | null | undefined): string | n
   return `<${trimmed}>`;
 }
 
-export function searchExists(response: string): boolean {
+export function searchUids(response: string): string[] {
   const search = response.match(/\* SEARCH(?: ([^\r\n]+))?/i);
-  if (!search) return false;
-  const ids = (search[1] ?? "").trim().split(/\s+/).filter(Boolean);
-  return ids.length > 0;
+  if (!search) return [];
+  return (search[1] ?? "").trim().split(/\s+/).filter(Boolean);
+}
+
+export function searchExists(response: string): boolean {
+  return searchUids(response).length > 0;
 }

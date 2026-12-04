@@ -2,7 +2,26 @@ export const OUTGOING_EMAILS_TABLE = "outgoing_emails";
 
 export const EMAIL_HISTORY_TIME_ZONE = "Europe/Tallinn";
 
+export const EMAIL_BODY_RETENTION_MONTHS = 24;
+
+/** Approximate duration for tests and comments. Canonical retention is 24 calendar months. */
 export const EMAIL_BODY_RETENTION_MS = 24 * 30 * 24 * 60 * 60 * 1000;
+
+export function bodyRetainUntilIso(from = new Date()): string {
+  const retain = new Date(from.getTime());
+  retain.setUTCMonth(retain.getUTCMonth() + EMAIL_BODY_RETENTION_MONTHS);
+  return retain.toISOString();
+}
+
+export function bodiesVisibleForRetention(input: {
+  bodyRetainUntil?: string | null;
+  bodyPurgedAt?: string | null;
+  now?: number;
+}): boolean {
+  if (input.bodyPurgedAt) return false;
+  if (!input.bodyRetainUntil) return true;
+  return Date.parse(input.bodyRetainUntil) > (input.now ?? Date.now());
+}
 
 export type OutgoingAudience = "customer" | "internal";
 
