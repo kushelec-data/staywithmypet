@@ -268,9 +268,8 @@ export const et = {
       "Hooldustaotluse saatmiseks on vajalik kehtiv Pet Parent liikmelisus.",
     petFriendMembershipRequired:
       "Hooldustaotluse saatmiseks on vajalik kehtiv Pet Friend liikmelisus.",
-    membershipLaunchOfferBadge: "Avamispakkumine",
-    membershipLaunchOfferBody:
-      "Kasuta koodi WELCOME90 ja saa liikmelisuselt 90% soodustust",
+    membershipLaunchOfferBadge: "Liikmelisus",
+    membershipLaunchOfferBody: "Aktiveeri liikmelisus, et sõnumeid saata ja hoiutaotlusi esitada.",
     viewMembershipPlans: "Vaata liikmelisuse plaane",
     incomingMembershipUpsell: {
       petFriendTitle: "{petName} soovib, et sa tema eest hoolitseksid!",
@@ -613,8 +612,7 @@ export const et = {
       },
       floatingBanner: {
         headline: "Kas vajad liikmelisuse valimisel veidi abi?",
-        supporting:
-          "Vaata allpool olevaid pakette ja kasuta koodi WELCOME90, et saada esimeselt liikmelisuselt 90% soodustust.",
+        supporting: "Vaata allpool olevaid pakette ja vali endale sobiv liikmelisus.",
         viewPlans: "Vaata pakette",
         closeLabel: "Sulge liikmelisuse abibänner",
       },
@@ -1750,6 +1748,7 @@ export const et = {
   membershipUpgradeModal: {
     badge: "Avamispakkumine",
     headline: "Saa esimeselt liikmelisuselt 90% soodustust",
+    membershipHeadline: "Aktiveeri liikmelisus, et jätkata",
     subtext: "Ava sõnumid ja hoiutaotlused juba täna.",
     checkoutHint: "Kasuta maksmisel allolevat koodi.",
     copy: "Kopeeri",

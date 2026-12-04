@@ -2,6 +2,10 @@ import type { MembershipRole } from "@/lib/membership";
 import type { WelcomeOfferEligibleByRole } from "@/lib/membership-load";
 import { buildMembershipPagePath } from "@/lib/membership-return";
 import { MEMBERSHIP_PATH } from "@/lib/auth-routing";
+import {
+  MEMBERSHIP_DISCOUNT_CODE,
+  shouldShowMembershipDiscountBanner,
+} from "@/lib/membership-discount-campaign";
 import type { ProfileRow } from "@/lib/profile-utils";
 import { isWelcomeOfferEligibleForRole } from "@/lib/profile-utils";
 
@@ -14,6 +18,9 @@ export function welcomeOfferDisplayModeForUser(options: {
   loggedIn: boolean;
   confirmedEligible: boolean;
 }): WelcomeOfferDisplayMode {
+  if (!shouldShowMembershipDiscountBanner({ isNewCustomer: !options.loggedIn || options.confirmedEligible })) {
+    return "none";
+  }
   if (options.loggedIn) {
     return options.confirmedEligible ? "confirmed" : "none";
   }
@@ -45,7 +52,7 @@ export function newMemberPromotionMembershipHrefDefault(): string {
   return `/signup?next=${encodeURIComponent(MEMBERSHIP_PATH)}`;
 }
 
-export const WELCOME_OFFER_CODE = "WELCOME90";
+export const WELCOME_OFFER_CODE = MEMBERSHIP_DISCOUNT_CODE;
 
 const UPSELL_DISMISS_STORAGE_KEY = "swmp.membership-upsell.dismissed";
 const UPSELL_DISMISS_TTL_MS = 30 * 60 * 1000;

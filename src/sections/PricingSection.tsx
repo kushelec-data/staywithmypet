@@ -7,10 +7,15 @@ import { MembershipFloatingDogBanner } from "@/components/membership/MembershipF
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { CONTENT_CONTAINER, PAGE_SECTION } from "@/lib/layout";
 import { MEMBERSHIP_PLANS_SECTION_ID } from "@/lib/membership-plans-scroll";
+import { welcomeOfferDisplayModeForUser } from "@/lib/new-member-promotion";
 
 export function PricingSection() {
   const { t } = useLanguage();
   const promo = t.newMemberPromotion;
+  const promotionDisplayMode = welcomeOfferDisplayModeForUser({
+    loggedIn: false,
+    confirmedEligible: false,
+  });
 
   return (
     <>
@@ -24,7 +29,7 @@ export function PricingSection() {
           />
           <NewMemberPromotionBanner
             role="pet_parent"
-            displayMode="marketing"
+            displayMode={promotionDisplayMode}
             loggedIn={false}
             className="mx-auto mt-8 max-w-3xl"
           />
@@ -32,7 +37,7 @@ export function PricingSection() {
             variant="marketing"
             initialTab="owner"
             sectionId={MEMBERSHIP_PLANS_SECTION_ID}
-            promotionDisplayMode="marketing"
+            promotionDisplayMode={promotionDisplayMode}
             promotionBadgeLabel={promo.planBadge}
             promotionDiscountHeadline={promo.discountHeadline}
             promotionCheckoutNote={promo.checkoutNote}

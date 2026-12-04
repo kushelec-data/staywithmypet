@@ -268,8 +268,8 @@ export const en = {
       "A valid Pet Parent membership is required to send a care request.",
     petFriendMembershipRequired:
       "A valid Pet Friend membership is required to send a care request.",
-    membershipLaunchOfferBadge: "Launch offer",
-    membershipLaunchOfferBody: "Get 90% off membership with code WELCOME90",
+    membershipLaunchOfferBadge: "Membership",
+    membershipLaunchOfferBody: "Activate membership to message and send care requests.",
     viewMembershipPlans: "View membership plans",
     incomingMembershipUpsell: {
       petFriendTitle: "{petName} would like you to look after them!",
@@ -612,8 +612,7 @@ export const en = {
       },
       floatingBanner: {
         headline: "A little help choosing your membership?",
-        supporting:
-          "Explore the plans below and use WELCOME90 for 90% off your first membership.",
+        supporting: "Explore the plans below and choose the membership that fits you.",
         viewPlans: "View plans",
         closeLabel: "Dismiss membership helper banner",
       },
@@ -1740,6 +1739,7 @@ export const en = {
   membershipUpgradeModal: {
     badge: "Launch offer",
     headline: "Get 90% off your first membership",
+    membershipHeadline: "Activate membership to continue",
     subtext: "Unlock messaging and care requests today.",
     checkoutHint: "Use code below during checkout.",
     copy: "Copy",

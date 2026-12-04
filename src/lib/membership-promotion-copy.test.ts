@@ -12,26 +12,29 @@ describe("membership promotion copy", () => {
     expect(et.membershipCheckout.activateMembership).toBe("Aktiveeri liikmelisus");
   });
 
-  it("defines concise welcome-offer strings in English and Estonian", () => {
+  it("keeps reusable campaign copy and uses non-promotional always-on membership strings", () => {
     expect(en.newMemberPromotion.planBadge).toBe("WELCOME OFFER");
     expect(en.newMemberPromotion.discountHeadline).toBe("90% OFF");
     expect(en.newMemberPromotion.stripOfferLine).toContain("90%");
     expect(en.newMemberPromotion.offerSupportingCopy).toContain("90%");
     expect(en.newMemberPromotion.checkoutNote).toContain("checkout");
     expect(en.newMemberPromotion.activateMembershipCta).toBe("Activate membership");
+    expect(en.membershipUpgradeModal.membershipHeadline).toBe("Activate membership to continue");
+    expect(en.account.membershipPage.floatingBanner.supporting).not.toContain("90%");
+    expect(en.account.membershipPage.floatingBanner.supporting).not.toContain("WELCOME90");
+    expect(en.requests.membershipLaunchOfferBody).not.toContain("90%");
+    expect(en.requests.membershipLaunchOfferBody).not.toContain("WELCOME90");
     expect(en.membershipUpsell.promotionTitle).toBe("Ready to connect?");
-    expect(en.membershipUpsell.promotionBody).toContain("90%");
     expect(en.membershipUpsell.promotionCta).toBe("Activate membership");
     expect(en.membershipUpsell.notNow).toBe("Not now");
 
     expect(et.newMemberPromotion.planBadge).toBe("TERVITUSPAKKUMINE");
     expect(et.newMemberPromotion.discountHeadline).toContain("90%");
-    expect(et.newMemberPromotion.stripOfferLine).toContain("90%");
-    expect(et.newMemberPromotion.offerSupportingCopy).toContain("90%");
-    expect(et.newMemberPromotion.checkoutNote).toContain("kassas");
     expect(et.newMemberPromotion.activateMembershipCta).toBe("Aktiveeri liikmelisus");
-    expect(et.membershipUpsell.promotionTitle).toBe("Valmis ühendust looma?");
-    expect(et.membershipUpsell.promotionBody).toContain("90%");
+    expect(et.membershipUpgradeModal.membershipHeadline).toBe("Aktiveeri liikmelisus, et jätkata");
+    expect(et.account.membershipPage.floatingBanner.supporting).not.toContain("90%");
+    expect(et.account.membershipPage.floatingBanner.supporting).not.toContain("WELCOME90");
+    expect(et.requests.membershipLaunchOfferBody).not.toContain("90%");
     expect(et.membershipUpsell.promotionCta).toBe("Aktiveeri liikmelisus");
     expect(et.membershipUpsell.notNow).toBe("Mitte praegu");
   });

@@ -381,13 +381,14 @@ describe("secure promotion wiring", () => {
     expect(activate).toContain("redeemMembershipPromotion");
   });
 
-  it("leaves Stripe checkout and WELCOME90 in place", () => {
+  it("keeps WELCOME90 as reusable campaign code and does not hard-enable Stripe discounts", () => {
     expect(WELCOME_OFFER_CODE).toBe("WELCOME90");
     const checkout = readFileSync(
       join(ROOT, "src/app/api/stripe/create-checkout-session/route.ts"),
       "utf8",
     );
-    expect(checkout).toContain("allow_promotion_codes: true");
+    expect(checkout).toContain("stripeCheckoutPromotionParams");
+    expect(checkout).not.toContain("allow_promotion_codes: true");
     const invited = readFileSync(join(ROOT, "src/lib/membership-invited-access.ts"), "utf8");
     expect(invited).not.toContain("useTestAccessFlowOnCards");
   });

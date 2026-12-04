@@ -5,6 +5,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { playMembershipUpgradeModalSound } from "@/lib/membership-upgrade-modal-sound";
 import type { MembershipRole } from "@/lib/membership";
 import { buildMembershipPagePath } from "@/lib/membership-return";
+import { isMembershipDiscountCampaignActive } from "@/lib/membership-discount-campaign";
 import { WELCOME_OFFER_CODE } from "@/lib/new-member-promotion";
 import { Check, Copy, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -25,6 +26,7 @@ export function MembershipUpgradeModal({
 }: MembershipUpgradeModalProps) {
   const { t } = useLanguage();
   const copy = t.membershipUpgradeModal;
+  const showLaunchOffer = isMembershipDiscountCampaignActive({ isNewCustomer: true });
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -162,50 +164,54 @@ export function MembershipUpgradeModal({
         </button>
 
         <div className="px-6 pb-6 pt-8 sm:px-8 sm:pb-8 sm:pt-9">
-          <div className="flex justify-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-gradient-to-r from-amber-50 to-orange-50 px-3.5 py-1.5 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-amber-900">
-              <span aria-hidden>✨</span>
-              {copy.badge}
-            </span>
-          </div>
+          {showLaunchOffer ? (
+            <div className="flex justify-center">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-gradient-to-r from-amber-50 to-orange-50 px-3.5 py-1.5 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-amber-900">
+                <span aria-hidden>✨</span>
+                {copy.badge}
+              </span>
+            </div>
+          ) : null}
 
           <h2
             id={titleId}
             className="mt-5 text-center font-heading text-[1.65rem] font-bold leading-tight tracking-tight text-foreground sm:text-[1.85rem]"
           >
-            {copy.headline}
+            {showLaunchOffer ? copy.headline : copy.membershipHeadline}
           </h2>
 
           <p id={descriptionId} className="mt-3 text-center text-sm leading-relaxed text-muted sm:text-[0.95rem]">
             {copy.subtext}
-            <span className="mt-1 block">{copy.checkoutHint}</span>
+            {showLaunchOffer ? <span className="mt-1 block">{copy.checkoutHint}</span> : null}
           </p>
 
-          <div className="mt-6 rounded-2xl border border-black/[0.06] bg-white px-5 py-5 shadow-[0_8px_30px_rgba(15,60,55,0.08)]">
-            <p className="text-center font-mono text-2xl font-bold tracking-[0.22em] text-foreground sm:text-[1.65rem]">
-              {WELCOME_OFFER_CODE}
-            </p>
-            <div className="mt-4 flex justify-center">
-              <button
-                type="button"
-                onClick={() => void handleCopyCode()}
-                className={`membership-upgrade-btn-lift inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#E5E2D8] bg-[#F8F6F1] px-5 text-sm font-semibold text-foreground transition hover:border-brand-teal/30 hover:bg-mint/40 ${copyBouncing ? "membership-copy-bounce" : ""}`}
-                aria-label={copied ? copy.copied : copy.copyCode}
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-4 w-4 text-brand-teal" aria-hidden />
-                    {copy.copied}
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" aria-hidden />
-                    {copy.copy}
-                  </>
-                )}
-              </button>
+          {showLaunchOffer ? (
+            <div className="mt-6 rounded-2xl border border-black/[0.06] bg-white px-5 py-5 shadow-[0_8px_30px_rgba(15,60,55,0.08)]">
+              <p className="text-center font-mono text-2xl font-bold tracking-[0.22em] text-foreground sm:text-[1.65rem]">
+                {WELCOME_OFFER_CODE}
+              </p>
+              <div className="mt-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyCode()}
+                  className={`membership-upgrade-btn-lift inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#E5E2D8] bg-[#F8F6F1] px-5 text-sm font-semibold text-foreground transition hover:border-brand-teal/30 hover:bg-mint/40 ${copyBouncing ? "membership-copy-bounce" : ""}`}
+                  aria-label={copied ? copy.copied : copy.copyCode}
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-4 w-4 text-brand-teal" aria-hidden />
+                      {copy.copied}
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" aria-hidden />
+                      {copy.copy}
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
+          ) : null}
 
           <div className="mt-6 space-y-3">
             <Button

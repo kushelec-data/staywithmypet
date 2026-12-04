@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UserMembership } from "@/lib/membership";
 import {
   dismissMembershipUpsellForSession,
@@ -45,26 +45,52 @@ function profileWithWelcomeOffer(
   } as ProfileRow;
 }
 
+afterEach(() => {
+  delete process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_ENABLED;
+  delete process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_BANNER;
+});
+
 describe("welcomeOfferDisplayModeForUser", () => {
-  it("returns marketing for logged-out users without claiming confirmed eligibility", () => {
+  it("hides all welcome-offer UI while the discount campaign is off", () => {
+    expect(
+      welcomeOfferDisplayModeForUser({ loggedIn: false, confirmedEligible: true }),
+    ).toBe("none");
+    expect(
+      welcomeOfferDisplayModeForUser({ loggedIn: true, confirmedEligible: true }),
+    ).toBe("none");
+  });
+
+  it("returns marketing for logged-out users when the campaign banner is enabled", () => {
+    process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_ENABLED = "true";
+    process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_BANNER = "true";
     expect(
       welcomeOfferDisplayModeForUser({ loggedIn: false, confirmedEligible: true }),
     ).toBe("marketing");
     expect(
       welcomeOfferDisplayModeForUser({ loggedIn: false, confirmedEligible: false }),
     ).toBe("marketing");
+    delete process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_ENABLED;
+    delete process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_BANNER;
   });
 
-  it("returns confirmed only for logged-in first-ever eligible users", () => {
+  it("returns confirmed only for logged-in first-ever eligible users when the campaign banner is enabled", () => {
+    process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_ENABLED = "true";
+    process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_BANNER = "true";
     expect(
       welcomeOfferDisplayModeForUser({ loggedIn: true, confirmedEligible: true }),
     ).toBe("confirmed");
+    delete process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_ENABLED;
+    delete process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_BANNER;
   });
 
   it("returns none for logged-in users with membership history", () => {
+    process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_ENABLED = "true";
+    process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_BANNER = "true";
     expect(
       welcomeOfferDisplayModeForUser({ loggedIn: true, confirmedEligible: false }),
     ).toBe("none");
+    delete process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_ENABLED;
+    delete process.env.NEXT_PUBLIC_MEMBERSHIP_DISCOUNT_BANNER;
   });
 });
 

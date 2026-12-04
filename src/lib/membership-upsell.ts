@@ -1,5 +1,6 @@
 import type { MembershipRole } from "@/lib/membership";
 import { isMembershipRequiredError } from "@/lib/membership-access";
+import { shouldShowMembershipDiscountBanner } from "@/lib/membership-discount-campaign";
 import { buildMembershipUpsellHref as buildMembershipHrefWithReturn } from "@/lib/membership-return";
 import type { ConversationSummary } from "@/lib/messaging";
 import type { Dictionary } from "@/i18n/translations";
@@ -87,7 +88,7 @@ export function membershipUpsellDisplayCopy(
   t: Dictionary["membershipUpsell"],
   options?: { promotionEligible?: boolean },
 ): { title: string; body: string; cta: string; dismissLabel: string } {
-  if (options?.promotionEligible) {
+  if (options?.promotionEligible && shouldShowMembershipDiscountBanner({ isNewCustomer: true })) {
     return {
       title: t.promotionTitle,
       body: t.promotionBody,

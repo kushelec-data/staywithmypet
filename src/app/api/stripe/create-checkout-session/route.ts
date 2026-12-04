@@ -14,6 +14,7 @@ import {
   ACTIVE_MEMBERSHIP_CHECKOUT_CONFLICT_CODE,
   evaluateMembershipCheckoutConflict,
 } from "@/lib/membership-checkout-conflict";
+import { stripeCheckoutPromotionParams } from "@/lib/membership-discount-campaign";
 import { sanitizeReturnTo } from "@/lib/membership-return";
 import { membershipRoleToPageQuery } from "@/lib/membership-upsell";
 import { buildStripeCheckoutMetadata, parseMembershipRoleInput } from "@/lib/stripe-webhook-resolve";
@@ -247,7 +248,7 @@ export async function POST(request: Request) {
 
   const { data: existingMembership } = await supabase
     .from("user_memberships")
-    .select("stripe_customer_id")
+    .select("id, stripe_customer_id")
     .eq("user_id", sessionUserId)
     .eq("role", role)
     .maybeSingle();
@@ -267,8 +268,17 @@ export async function POST(request: Request) {
     },
     success_url: `${origin}/membership?success=true&session_id={CHECKOUT_SESSION_ID}&role=${roleQuery}${returnToQuery}`,
     cancel_url: `${origin}/membership?cancelled=true&role=${roleQuery}${returnToQuery}`,
-    allow_promotion_codes: true,
   };
+  const promotionParams = stripeCheckoutPromotionParams({
+    planId: trimmedPlanId,
+    userId: sessionUserId,
+    isNewCustomer: !existingMembership,
+  });
+  if ("discounts" in promotionParams) {
+    sessionParams.discounts = promotionParams.discounts;
+  } else {
+    sessionParams.allow_promotion_codes = promotionParams.allow_promotion_codes;
+  }
 
   const existingCustomerId = existingMembership?.stripe_customer_id?.trim();
   if (existingCustomerId) {
