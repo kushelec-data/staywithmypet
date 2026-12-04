@@ -1,7 +1,8 @@
 import "server-only";
 
-import nodemailer from "nodemailer";
+import { randomUUID } from "node:crypto";
 import { escapeHtml } from "@/lib/emails/layout";
+import { sendTrackedSmtp } from "@/lib/outgoing-email/transport";
 import { readSmtpConfig } from "@/lib/smtp-config";
 
 export const CONTACT_FORM_RECIPIENT = "info@staywithmypet.ee";
@@ -59,41 +60,26 @@ export async function sendContactFormEmail(
   `.trim();
 
   try {
-    const { host, port, user, password } = smtp;
-    const secure = port === 465;
-
-    console.log("[contact:smtp] config", {
-      host,
-      port,
-      secure,
-      user,
-      hasPassword: Boolean(password),
-    });
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      auth: {
-        user,
-        pass: password,
-      },
-    });
-
     console.log("[contact] from", CONTACT_FORM_FROM);
     console.log("[contact] recipient", CONTACT_FORM_RECIPIENT);
 
-    const info = await transporter.sendMail({
+    const outcome = await sendTrackedSmtp({
       from: CONTACT_FORM_FROM,
       to: CONTACT_FORM_RECIPIENT,
       replyTo: payload.email,
       subject: mailSubject,
       html,
       text,
+      uniqueKey: `contact_form:${randomUUID()}`,
+      category: "contact_form",
+      sourceTable: "contact_form",
+      recipientName: payload.fullName,
+      audience: "internal",
+      templateVersion: "contact_form",
     });
-
-    console.log("[contact] smtp response", info);
-
+    if (outcome.outcome === "failed_before_acceptance") {
+      return { ok: false, reason: outcome.reason === "no_smtp" ? "no_api_key" : "send_failed" };
+    }
     return { ok: true };
   } catch (err) {
     console.error("[contact:smtp] error", {

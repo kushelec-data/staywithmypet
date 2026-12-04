@@ -14,15 +14,17 @@ export function AdminShell({
   pathname,
   actions,
   children,
+  wide = false,
 }: {
   title: string;
   description?: string;
   pathname: string;
   actions?: ReactNode;
   children: ReactNode;
+  wide?: boolean;
 }) {
   return (
-    <div className="account-area mx-auto w-full min-w-0 max-w-4xl px-4 py-4 sm:px-6">
+    <div className={`account-area mx-auto w-full min-w-0 px-4 py-4 sm:px-6 ${wide ? "max-w-6xl" : "max-w-4xl"}`}>
       <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#2E6B3F]">Internal</p>

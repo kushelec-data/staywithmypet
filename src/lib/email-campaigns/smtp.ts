@@ -1,11 +1,11 @@
 import "server-only";
 
-import nodemailer from "nodemailer";
 import { CAMPAIGN_FROM_HEADER } from "@/lib/email-campaigns/from";
+import { sendTrackedSmtp } from "@/lib/outgoing-email/transport";
 import { readSmtpConfig } from "@/lib/smtp-config";
 
 export type CampaignSendResult =
-  | { ok: true }
+  | { ok: true; messageId?: string | null; response?: string | null }
   | { ok: false; reason: "smtp_not_configured" | "send_failed"; detail?: string };
 
 /**
@@ -20,29 +20,43 @@ export async function sendCampaignSmtpEmail(input: {
   subject: string;
   html: string;
   text: string;
+  uniqueKey?: string;
+  sourceEventId?: string | null;
+  recipientName?: string | null;
+  locale?: string | null;
+  userId?: string | null;
+  audience?: "customer" | "internal";
 }): Promise<CampaignSendResult> {
-  const smtp = readSmtpConfig();
-  if (!smtp) {
+  if (!readSmtpConfig()) {
     return { ok: false, reason: "smtp_not_configured" };
   }
 
-  try {
-    const transporter = nodemailer.createTransport({
-      host: smtp.host,
-      port: smtp.port,
-      secure: smtp.port === 465,
-      auth: { user: smtp.user, pass: smtp.password },
-    });
-    await transporter.sendMail({
-      from: CAMPAIGN_FROM_HEADER,
-      to: input.to,
-      subject: input.subject,
-      html: input.html,
-      text: input.text,
-    });
-    return { ok: true };
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : "send_failed";
-    return { ok: false, reason: "send_failed", detail };
+  const uniqueKey = input.uniqueKey?.trim() || `email_campaign_smtp:${input.to}:${Date.now()}`;
+  const outcome = await sendTrackedSmtp({
+    from: CAMPAIGN_FROM_HEADER,
+    to: input.to,
+    subject: input.subject,
+    html: input.html,
+    text: input.text,
+    uniqueKey,
+    category: uniqueKey.includes("test") ? "internal_test" : "marketing",
+    sourceTable: "email_campaign_recipients",
+    sourceEventId: input.sourceEventId,
+    templateVersion: "email_campaigns",
+    userId: input.userId,
+    recipientName: input.recipientName,
+    locale: input.locale,
+    audience: input.audience,
+  });
+  if (outcome.outcome === "failed_before_acceptance" && outcome.reason === "no_smtp") {
+    return { ok: false, reason: "smtp_not_configured" };
   }
+  if (outcome.outcome === "failed_before_acceptance") {
+    return { ok: false, reason: "send_failed", detail: outcome.error };
+  }
+  return {
+    ok: true,
+    messageId: outcome.outcome === "accepted" ? outcome.messageId : null,
+    response: outcome.outcome === "accepted" ? outcome.response : null,
+  };
 }

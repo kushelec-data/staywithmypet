@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminCard, AdminShell } from "@/components/admin/AdminUi";
 import { buildAdminUserRows, buildUserTimeline } from "@/lib/admin/aggregates";
@@ -26,7 +27,18 @@ export default async function AdminUserDetailPage({
   const notifications = catalog.notifications.filter((n) => n.user_id === userId);
 
   return (
-    <AdminShell title={user.name} pathname="/admin/users" description={`${user.email ?? "No email"} · ${user.role}`}>
+    <AdminShell
+      title={user.name}
+      pathname="/admin/users"
+      description={`${user.email ?? "No email"} · ${user.role}`}
+      actions={
+        user.email ? (
+          <Link href={`/admin/email-history?email=${encodeURIComponent(user.email)}`} className="text-sm font-semibold text-[#2E6B3F]">
+            Email history
+          </Link>
+        ) : null
+      }
+    >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["Signup", user.signupDate?.slice(0, 10) ?? "—"],

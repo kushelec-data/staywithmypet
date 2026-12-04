@@ -1,5 +1,6 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import nodemailer from "nodemailer";
 import {
   buildEmailTemplate,
@@ -14,6 +15,12 @@ import {
   type BookingReminderSnapshot,
 } from "@/lib/booking-reminder-eligibility";
 import { hydrateScheduledEmailContext } from "@/lib/email-scheduled-context";
+import { archiveAcceptedMessage } from "@/lib/outgoing-email/archive";
+import { categoryFromEmailEventType } from "@/lib/outgoing-email/classify";
+import { recordOutgoingEmail } from "@/lib/outgoing-email/log";
+import { compileRfc822 } from "@/lib/outgoing-email/mime";
+import { interpretSendMailInfo, classifySmtpFailure, sanitizeSmtpLogValue } from "@/lib/profile-completion-reminders/smtp-outcome";
+import { deliveryStatusFromSmtpOutcome } from "@/lib/outgoing-email/status";
 import { readSmtpConfig, transactionalEmailFrom } from "@/lib/smtp-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isMissingColumnError, isMissingRelationError } from "@/lib/supabase-errors";
@@ -100,6 +107,9 @@ type SmtpMessage = {
   text: string;
   eventType: EmailEventType;
   uniqueKey: string;
+  userId?: string;
+  recipientName?: string;
+  locale?: string;
 };
 
 async function sendViaSmtp(message: SmtpMessage): Promise<boolean> {
@@ -114,25 +124,69 @@ async function sendViaSmtp(message: SmtpMessage): Promise<boolean> {
     return false;
   }
 
-  const { host, port, user, password } = smtp;
-  const secure = port === 465;
-
+  const from = transactionalEmailFrom();
+  const messageId = `<${randomUUID()}@staywithmypet.ee>`;
+  const date = new Date();
   try {
     const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      auth: { user, pass: password },
+      host: smtp.host,
+      port: smtp.port,
+      secure: smtp.port === 465,
+      auth: { user: smtp.user, pass: smtp.password },
     });
-
-    await transporter.sendMail({
-      from: transactionalEmailFrom(),
+    const info = await transporter.sendMail({
+      from,
       to: message.to,
       subject: message.subject,
       html: message.html,
       text: message.text,
+      messageId,
+      date,
     });
-
+    const outcome = interpretSendMailInfo({
+      to: message.to,
+      accepted: info.accepted,
+      rejected: info.rejected,
+      messageId: info.messageId || messageId,
+      response: info.response,
+    });
+    const raw = await compileRfc822({
+      from,
+      to: message.to,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      messageId: outcome.outcome === "accepted" ? outcome.messageId ?? messageId : messageId,
+      date,
+    }).catch(() => null);
+    await recordOutgoingEmail({
+      uniqueKey: message.uniqueKey,
+      sourceTable: "email_events",
+      category: categoryFromEmailEventType(message.eventType),
+      templateVersion: `email_events / ${message.eventType}`,
+      userId: message.userId,
+      recipientEmail: message.to,
+      recipientName: message.recipientName,
+      locale: message.locale,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      fromHeader: from,
+      smtpMessageId: outcome.outcome === "accepted" ? outcome.messageId : messageId,
+      smtpResponse: outcome.outcome === "accepted" ? outcome.response : sanitizeSmtpLogValue(info.response),
+      smtpAcceptedCount: outcome.outcome === "accepted" ? outcome.acceptedCount : null,
+      smtpRejectedCount: outcome.outcome === "accepted" ? outcome.rejectedCount : null,
+      deliveryStatus: deliveryStatusFromSmtpOutcome(outcome),
+      rfc822: raw,
+    }).catch(() => undefined);
+    if (outcome.outcome === "accepted" && raw) {
+      await archiveAcceptedMessage({
+        uniqueKey: message.uniqueKey,
+        messageId: outcome.messageId ?? messageId,
+        raw,
+        record: true,
+      }).catch(() => undefined);
+    }
     console.info("[email] SMTP send success", {
       eventType: message.eventType,
       uniqueKey: message.uniqueKey,
@@ -141,6 +195,22 @@ async function sendViaSmtp(message: SmtpMessage): Promise<boolean> {
     });
     return true;
   } catch (err) {
+    const classified = classifySmtpFailure(err);
+    await recordOutgoingEmail({
+      uniqueKey: message.uniqueKey,
+      sourceTable: "email_events",
+      category: categoryFromEmailEventType(message.eventType),
+      userId: message.userId,
+      recipientEmail: message.to,
+      recipientName: message.recipientName,
+      locale: message.locale,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      fromHeader: from,
+      deliveryStatus: classified === "failed_before_acceptance" ? "failed" : "outcome_unknown",
+      failureReason: sanitizeSmtpLogValue(err instanceof Error ? err.message : String(err)),
+    }).catch(() => undefined);
     console.error("[email] SMTP send failed", {
       eventType: message.eventType,
       uniqueKey: message.uniqueKey,
@@ -498,6 +568,9 @@ export async function sendTransactionalEmail(
     text: template.text,
     eventType: input.eventType,
     uniqueKey,
+    userId: input.userId,
+    recipientName: input.context?.recipientName,
+    locale,
   });
 
   if (!sent) {
@@ -572,6 +645,9 @@ async function sendScheduledRow(
     text: template.text,
     eventType: input.eventType,
     uniqueKey,
+    userId: input.userId,
+    recipientName: input.context?.recipientName,
+    locale,
   });
 
   if (!sent) {

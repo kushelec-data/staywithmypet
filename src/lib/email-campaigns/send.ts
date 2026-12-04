@@ -207,6 +207,11 @@ export async function sendToRecipient(
     subject: selected.subject,
     html,
     text,
+    uniqueKey: `email_campaign_recipient:${recipientId}`,
+    sourceEventId: recipientId,
+    recipientName: packed.recipient.display_name as string | null,
+    locale: sendLanguage,
+    userId: "user_id" in packed.recipient ? (packed.recipient.user_id as string | null) : null,
   });
 
   await recordSendResult({
