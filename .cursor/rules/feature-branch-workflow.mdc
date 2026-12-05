@@ -1,0 +1,13 @@
+---
+description: Safe feature-branch development workflow until a separate test database exists
+alwaysApply: true
+---
+
+# Feature branch workflow (StayWithMyPet)
+
+- Active feature work lives on `feature/simplified-onboarding` (or later `feature/*` branches), based on `origin/main`.
+- Commit and push completed milestones to the **feature branch only**. Do **not** merge into `main` until the user explicitly asks.
+- Do **not** deploy to Vercel Production or create Preview deployments for this work until a separate test database is available. `vercel.json` disables auto-deploy for non-`main` branches.
+- Never commit `.env*` files with credentials (only `.env.local.example` is tracked).
+- Preserve local safety flags: Stripe checkout off, IMAP archive off, reminder sends off, no SMTP credentials in local env.
+- Do not run production DB migrations, send real emails, charge real payments, or use Docker unless the user explicitly requests it.
