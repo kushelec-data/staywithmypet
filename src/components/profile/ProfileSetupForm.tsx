@@ -83,6 +83,7 @@ import {
   type ProfileRequiredFieldId,
 } from "@/lib/profile-required-fields";
 import { mergePetFriendIntoDetails } from "@/lib/profile-friend-form";
+import { fetchOwnerPetIntros, type PetIntroDisplay } from "@/lib/pet-intro";
 import { prefillLanguagesIfEmpty, prefillProfileLocationIfEmpty } from "@/lib/pet-form-prefill";
 import { formDraftStorageKey } from "@/lib/form-draft-storage";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -287,6 +288,21 @@ export function ProfileSetupForm({
   );
 
   const setupActiveMode = resolveActiveMode(profile?.role ?? role, profile?.active_mode);
+  const [petIntros, setPetIntros] = useState<PetIntroDisplay[]>([]);
+
+  useEffect(() => {
+    if (!user?.id || setupActiveMode !== "pet_parent") {
+      setPetIntros([]);
+      return;
+    }
+    let cancelled = false;
+    void fetchOwnerPetIntros(supabase, user.id).then((rows) => {
+      if (!cancelled) setPetIntros(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, setupActiveMode, supabase, profile?.id]);
 
   const requiredFieldsResult = useMemo(() => {
     const locationSave = profileLocationToSaveInput(profileLocation);
@@ -319,7 +335,7 @@ export function ProfileSetupForm({
         details: details as import("@/lib/profile-details").ProfileDetails,
       },
       activeMode: setupActiveMode,
-      petIntros: [],
+      petIntros,
     });
   }, [
     displayName,
@@ -333,6 +349,7 @@ export function ProfileSetupForm({
     petFriendForm,
     availabilitySelectedDates,
     setupActiveMode,
+    petIntros,
   ]);
 
   function applyValidationIssues(
