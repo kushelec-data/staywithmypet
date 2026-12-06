@@ -11,6 +11,7 @@ import {
   type PhotoObjectPosition,
 } from "@/lib/photo-position";
 import { useLanguage } from "@/context/LanguageContext";
+import { resolvePetPhotoUploadMode } from "@/lib/pet-photo-upload-mode";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -34,6 +35,11 @@ type PendingUploadItem = {
 
 type PetPhotoUploadProps = {
   petId?: string | null;
+  /**
+   * Open the cropper and call onUploadPhoto before a pet id exists.
+   * The caller creates the pet from the cropped file.
+   */
+  uploadBeforePetId?: boolean;
   disabled?: boolean;
   uploadDisabledMessage?: string;
   existingPhotos?: ExistingPetPhotoItem[];
@@ -108,6 +114,7 @@ function UploadStatusBadge({ status, errorLabel }: { status: UploadStatus; error
 
 export function PetPhotoUpload({
   petId,
+  uploadBeforePetId = false,
   disabled,
   uploadDisabledMessage,
   existingPhotos = [],
@@ -135,8 +142,14 @@ export function PetPhotoUpload({
   const [pendingUploads, setPendingUploads] = useState<PendingUploadItem[]>([]);
   const [activeUploadCount, setActiveUploadCount] = useState(0);
 
-  const immediateSaveEnabled = Boolean(petId && onUploadPhoto);
-  const localModeEnabled = !immediateSaveEnabled && Boolean(onPendingFilesChange);
+  const uploadMode = resolvePetPhotoUploadMode({
+    petId,
+    hasUploadHandler: Boolean(onUploadPhoto),
+    hasPendingHandler: Boolean(onPendingFilesChange),
+    uploadBeforePetId,
+  });
+  const immediateSaveEnabled = uploadMode === "immediate";
+  const localModeEnabled = uploadMode === "local";
   const pendingUploadCount = pendingUploads.filter((item) => item.status !== "saved").length;
   const totalCount = existingPhotos.length + pendingFiles.length + pendingUploadCount;
   const slotsLeft = MAX_PET_PHOTOS - totalCount;

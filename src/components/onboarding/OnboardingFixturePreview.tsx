@@ -1,6 +1,9 @@
 "use client";
 
 import { EssentialSetupCard } from "@/components/dashboard/EssentialSetupCard";
+import { RoleOnboardingIllustration } from "@/components/onboarding/RoleOnboardingIllustration";
+import { PetPhotoUpload } from "@/components/pets/PetPhotoUpload";
+import { ProfileAvatarUpload } from "@/components/profile/ProfileAvatarUpload";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { useLanguage } from "@/context/LanguageContext";
@@ -114,18 +117,80 @@ export function OnboardingFixturePreview() {
         </div>
       </div>
 
-      <section id="photos" className="mx-auto w-full max-w-2xl px-4 py-8">
+      <section id="role" className="mx-auto w-full max-w-5xl px-4 py-8">
+        <Logo className="mb-6 h-10 w-auto" />
+        <div className="card-elevated overflow-hidden rounded-3xl">
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,42%)] lg:items-stretch">
+            <div className="order-2 space-y-6 p-6 sm:p-8 lg:order-1">
+              <p className="text-sm font-semibold uppercase tracking-wider text-brand-teal">{t.onboarding.role.eyebrow}</p>
+              <h1 className="font-heading mt-2 text-2xl font-semibold text-foreground sm:text-3xl">{t.onboarding.role.title}</h1>
+              <p className="mt-2 text-sm text-muted">{t.onboarding.role.subtitle}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-black/5 bg-surface p-4">
+                  <span className="font-heading text-sm font-semibold text-foreground">{t.roles.petParent.label}</span>
+                  <p className="mt-1 text-xs text-muted">{t.onboarding.role.petParentDescription}</p>
+                </div>
+                <div className="rounded-2xl border border-black/5 bg-surface p-4">
+                  <span className="font-heading text-sm font-semibold text-foreground">{t.roles.petFriend.label}</span>
+                  <p className="mt-1 text-xs text-muted">{t.onboarding.role.petFriendDescription}</p>
+                </div>
+              </div>
+              <Button type="button">{t.onboarding.role.continue}</Button>
+            </div>
+            <div className="relative order-1 p-4 pb-0 sm:p-5 sm:pb-0 lg:order-2 lg:p-0">
+              <RoleOnboardingIllustration />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="photos-parent" className="mx-auto w-full max-w-2xl px-4 py-8">
         <Logo className="mb-6 h-10 w-auto" />
         <p className="text-sm text-foreground/70">{t.onboarding.photos.notVisible}</p>
         <h1 className="mt-2 text-2xl font-semibold">{t.onboarding.photos.parentTitle}</h1>
         <p className="mt-2 text-sm text-foreground/80">{t.onboarding.photos.parentSubtitle}</p>
         <div className="mt-6 space-y-5 rounded-2xl border border-foreground/10 bg-white p-4">
-          <p className="text-sm font-medium">{t.onboarding.photos.profilePhoto}</p>
-          <p className="text-sm font-medium">{t.onboarding.photos.petName}</p>
-          <p className="text-sm font-medium">{t.onboarding.photos.petPhoto}</p>
-          <p className="text-sm text-foreground/70">{t.onboarding.photos.photoRequired}</p>
+          <div>
+            <p className="text-sm font-medium">{t.onboarding.photos.profilePhoto}</p>
+            <ProfileAvatarUpload
+              userId="fixture-user"
+              displayName="Ada"
+              email="ada@example.com"
+              avatarUrl={null}
+              onAvatarUpdated={() => undefined}
+            />
+          </div>
+          <label className="block text-sm font-medium" htmlFor="fixture-pet-name">
+            {t.onboarding.photos.petName}
+            <input id="fixture-pet-name" className="mt-1 w-full rounded-xl border border-foreground/15 px-3 py-2" defaultValue="" readOnly />
+          </label>
+          <div>
+            <p className="text-sm font-medium">{t.onboarding.photos.petPhoto}</p>
+            <PetPhotoUpload uploadBeforePetId onUploadPhoto={async () => undefined} />
+            <p className="mt-2 text-sm text-foreground/70">{t.onboarding.photos.photoRequired}</p>
+          </div>
         </div>
-        <Button className="mt-6">{t.onboarding.photos.continue}</Button>
+        <Button className="mt-6" disabled>{t.onboarding.photos.continue}</Button>
+      </section>
+
+      <section id="photos-friend" className="mx-auto w-full max-w-2xl px-4 py-8">
+        <Logo className="mb-6 h-10 w-auto" />
+        <p className="text-sm text-foreground/70">{t.onboarding.photos.notVisible}</p>
+        <h1 className="mt-2 text-2xl font-semibold">{t.onboarding.photos.friendTitle}</h1>
+        <p className="mt-2 text-sm text-foreground/80">{t.onboarding.photos.friendSubtitle}</p>
+        <div className="mt-6 space-y-5 rounded-2xl border border-foreground/10 bg-white p-4">
+          <div>
+            <p className="text-sm font-medium">{t.onboarding.photos.profilePhoto}</p>
+            <ProfileAvatarUpload
+              userId="fixture-user"
+              displayName="Ada"
+              email="ada@example.com"
+              avatarUrl={null}
+              onAvatarUpdated={() => undefined}
+            />
+          </div>
+        </div>
+        <Button className="mt-6" disabled>{t.onboarding.photos.continue}</Button>
       </section>
 
       <section id="choice" className="mx-auto w-full max-w-3xl px-4 py-8">

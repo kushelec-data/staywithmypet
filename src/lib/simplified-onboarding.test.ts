@@ -10,7 +10,7 @@ import {
   ROLE_ONBOARDING_PATH,
 } from "@/lib/auth-routing";
 import { parseProfileDetails } from "@/lib/profile-details";
-import { isPetFriendFindCareListingEligible } from "@/lib/profile-required-fields";
+import { evaluateProfileRequiredFields, isPetFriendFindCareListingEligible } from "@/lib/profile-required-fields";
 import {
   isParentPetPubliclyListed,
   isQuickSetupComplete,
@@ -21,9 +21,11 @@ import {
   needsOnboardingChoice,
   petSpeciesForEssentials,
   PHOTOS_ONBOARDING_PATH,
+  resumePrivatePetDraft,
   withOnboardingProgress,
   wouldNewlyListPetFriend,
 } from "@/lib/simplified-onboarding";
+import { isEnablingSecondRole, profileSetupEnableHref } from "@/lib/profile-mode";
 import type { ProfileRow } from "@/lib/profile-utils";
 
 const PHOTO =
@@ -192,7 +194,7 @@ describe("onboarding choice persistence", () => {
         },
       },
     });
-    expect(needsOnboardingChoice(otherRole)).toBe(true);
+    expect(needsOnboardingChoice(otherRole)).toBe(false);
   });
 
   it("merges onboarding keys without dropping preferences", () => {
@@ -484,12 +486,110 @@ describe("mandatory photo gate", () => {
     const photos = readFileSync(join(process.cwd(), "src/components/onboarding/MandatoryPhotosContent.tsx"), "utf8");
     expect(photos).toContain("ProfileAvatarUpload");
     expect(photos).toContain("PetPhotoUpload");
+    expect(photos).toContain("uploadBeforePetId={!petId}");
     expect(photos).not.toContain("finishLater");
     expect(photos).not.toContain("sendWelcome");
     const quick = readFileSync(join(process.cwd(), "src/components/onboarding/QuickSetupContent.tsx"), "utf8");
     expect(quick).toContain("needsMandatoryPhotoGate");
     expect(quick).toContain("!hasPhoto");
     expect(quick).toContain("!isUsablePetName(petName)");
+  });
+});
+
+describe("second role stays on the existing setup form", () => {
+  it("does not block a pet friend dashboard when pet parent is added later", () => {
+    process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED = "true";
+    const friend = profile({
+      role: "pet_friend",
+      active_mode: "pet_friend",
+      role_chosen_at: "2026-01-01T00:00:00.000Z",
+    });
+    expect(isEnablingSecondRole(friend, "pet_parent")).toBe(true);
+    expect(profileSetupEnableHref("pet_parent")).toBe("/profile/setup?enable=pet_parent");
+
+    const both = profile({
+      role: "both",
+      active_mode: "pet_friend",
+      avatar_url: null,
+      details: {
+        simplified_onboarding: {
+          photoGate: true,
+          pendingChoice: true,
+          roles: { pet_friend: { choice: "explore", photosReady: true } },
+        },
+      },
+    });
+    expect(needsMandatoryPhotoGate(both)).toBe(false);
+    expect(needsOnboardingChoice(both)).toBe(false);
+    expect(resolvePostAuthPath(both)).toBe(DASHBOARD_PATH);
+    expect(resolvePostLoginPath(both, "/dashboard")).toBe("/dashboard");
+    expect(initialOnboardingHoldPath("/dashboard", both, true)).toBeNull();
+
+    const parentMode = profile({ ...both, active_mode: "pet_parent" });
+    expect(needsMandatoryPhotoGate(parentMode)).toBe(false);
+    expect(initialOnboardingHoldPath("/dashboard", parentMode, true)).toBeNull();
+
+    const setup = readFileSync(join(process.cwd(), "src/components/profile/ProfileSetupForm.tsx"), "utf8");
+    expect(setup).toContain("isEnablingSecondRole");
+    expect(setup).not.toContain("PetPhotoUpload");
+    expect(setup).not.toContain("MandatoryPhotosContent");
+  });
+
+  it("requires a pet name and stored pet photo before the added parent side is complete", () => {
+    const both = profile({
+      role: "both",
+      active_mode: "pet_parent",
+      details: {
+        pet_care_preferences: {
+          experience_level: "experienced",
+          pet_types_willing_to_care_for: ["dog"],
+          available_care_types: ["Daycare"],
+        },
+      },
+    });
+    const parent = evaluateProfileRequiredFields({
+      profile: both,
+      activeMode: "pet_parent",
+      petIntros: [],
+    });
+    expect(parent.missing.some((field) => field.id === "pet_name")).toBe(true);
+    expect(parent.missing.some((field) => field.id === "pet_photo")).toBe(true);
+    expect(parent.marketplaceReady).toBe(false);
+    expect(parent.fields.find((field) => field.id === "pet_name")?.href).toBe("/pets");
+    expect(parent.fields.find((field) => field.id === "pet_photo")?.href).toBe("/pets");
+
+    const friend = evaluateProfileRequiredFields({
+      profile: { ...both, active_mode: "pet_friend" },
+      activeMode: "pet_friend",
+      petIntros: [],
+    });
+    expect(friend.fields.some((field) => field.id === "pet_name" || field.id === "pet_photo")).toBe(false);
+  });
+
+  it("resumes the same private draft name and stored photo", () => {
+    expect(
+      resumePrivatePetDraft({
+        storedPetId: "pet-1",
+        petIsPublic: false,
+        petName: "Lumi",
+        progressPetName: "Lumi",
+        photoUrl: PET_PHOTO,
+      }),
+    ).toEqual({ petId: "pet-1", name: "Lumi", photoUrl: PET_PHOTO });
+    expect(
+      resumePrivatePetDraft({
+        storedPetId: "pet-1",
+        petIsPublic: true,
+        petName: "Lumi",
+        progressPetName: "Lumi",
+        photoUrl: PET_PHOTO,
+      }).petId,
+    ).toBeNull();
+    expect(
+      resumePrivatePetDraft({
+        progressPetName: "Pet",
+      }).name,
+    ).toBe("");
   });
 });
 

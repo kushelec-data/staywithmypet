@@ -258,6 +258,44 @@ export async function saveQuickSetupPetDraft(
   return { profile: saved, petId };
 }
 
+/**
+ * Persist a usable pet name without creating a pet row.
+ * A private draft that already exists only gets its name updated.
+ */
+export async function saveMandatoryPetName(
+  supabase: SupabaseClient,
+  profile: ProfileRow,
+  name: string,
+): Promise<ProfileRow> {
+  const trimmed = name.trim();
+  if (!isUsablePetName(trimmed)) {
+    throw new Error("PET_NAME");
+  }
+  const mode = onboardingModeForProfile(profile);
+  const petId = roleProgress(profile, mode).petId ?? null;
+  if (petId) {
+    const { data, error } = await supabase
+      .from("pets")
+      .select("id, is_public")
+      .eq("id", petId)
+      .eq("owner_id", profile.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (data && data.is_public === false) {
+      const updated = await supabase.from("pets").update({ name: trimmed }).eq("id", petId).eq("owner_id", profile.id);
+      if (updated.error) throw updated.error;
+      const details = await loadDetails(supabase, profile.id);
+      return writeDetails(
+        supabase,
+        profile.id,
+        withOnboardingProgress(details, mode, { petId, petName: trimmed }),
+      );
+    }
+  }
+  const details = await loadDetails(supabase, profile.id);
+  return writeDetails(supabase, profile.id, withOnboardingProgress(details, mode, { petName: trimmed }));
+}
+
 export async function saveMandatoryPetDraft(
   supabase: SupabaseClient,
   profile: ProfileRow,
@@ -277,6 +315,8 @@ export async function saveMandatoryPetDraft(
   }
   const name = input.name.trim();
   if (!petId) {
+    // pets.species is NOT NULL. Age and size are omitted.
+    // The pending flag keeps this placeholder from counting as a chosen species.
     const inserted = await supabase
       .from("pets")
       .insert({
@@ -295,7 +335,7 @@ export async function saveMandatoryPetDraft(
     const updated = await supabase.from("pets").update({ name }).eq("id", petId).eq("owner_id", profile.id);
     if (updated.error) throw updated.error;
   }
-  const saved = await saveQuickSetupProgress(supabase, profile, { petId, photosReady: false });
+  const saved = await saveQuickSetupProgress(supabase, profile, { petId, petName: name });
   return { profile: saved, petId };
 }
 

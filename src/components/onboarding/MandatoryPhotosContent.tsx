@@ -22,6 +22,7 @@ import {
   needsOnboardingChoice,
   ONBOARDING_PATH,
   onboardingModeForProfile,
+  resumePrivatePetDraft,
   roleProgress,
   type OnboardingPhotoFacts,
 } from "@/lib/simplified-onboarding";
@@ -29,10 +30,11 @@ import {
   MandatoryPhotoGateError,
   markMandatoryPhotosReady,
   saveMandatoryPetDraft,
+  saveMandatoryPetName,
 } from "@/lib/simplified-onboarding-save";
 import { createClient } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 function toExistingPetPhotos(
   photos: Awaited<ReturnType<typeof fetchPetPhotosForOwner>>,
@@ -73,6 +75,7 @@ export function MandatoryPhotosContent() {
   const [stayOnForm, setStayOnForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const lastNameSave = useRef("");
 
   useEffect(() => {
     if (authLoading || profileLoading) return;
@@ -104,26 +107,48 @@ export function MandatoryPhotosContent() {
         .maybeSingle();
       const row = data as { name?: string; is_public?: boolean | null } | null;
       if (cancelled) return;
+      const progressName = roleProgress(profile, "pet_parent").petName ?? null;
       if (!row || row.is_public !== false) {
+        const resume = resumePrivatePetDraft({
+          storedPetId,
+          petIsPublic: row?.is_public,
+          progressPetName: progressName,
+        });
         setPetId(null);
+        if (resume.name) setPetName(resume.name);
         setLoadedPetId(storedPetId);
         return;
       }
-      setPetId(storedPetId);
-      setPetName(typeof row.name === "string" ? row.name : "");
       const photos = await fetchPetPhotosForOwner(supabase, profile.id, storedPetId);
       if (cancelled) return;
       const existing = toExistingPetPhotos(photos);
       const stored = existing.find((photo) => isStoredPetPhotoUrl(photo.url));
+      const resume = resumePrivatePetDraft({
+        storedPetId,
+        petIsPublic: false,
+        petName: typeof row.name === "string" ? row.name : "",
+        progressPetName: progressName,
+        photoUrl: stored?.url ?? null,
+      });
+      setPetId(resume.petId);
+      setPetName(resume.name);
       setExistingPetPhotos(existing);
-      setHasPetPhoto(Boolean(stored));
-      setPetPhotoUrl(stored?.url ?? null);
+      setHasPetPhoto(Boolean(resume.photoUrl));
+      setPetPhotoUrl(resume.photoUrl);
       setLoadedPetId(storedPetId);
     })();
     return () => {
       cancelled = true;
     };
   }, [loadedPetId, mode, profile, storedPetId, supabase]);
+
+  const hydratedName = useRef(false);
+  useEffect(() => {
+    if (!profile || mode !== "pet_parent" || hydratedName.current || storedPetId) return;
+    hydratedName.current = true;
+    const saved = roleProgress(profile, "pet_parent").petName;
+    if (typeof saved === "string" && isUsablePetName(saved)) setPetName(saved.trim());
+  }, [mode, profile, storedPetId]);
 
   const hasPhoto = Boolean(user && profile && isStoredProfilePhoto(user.id, profile.avatar_url));
   const facts: OnboardingPhotoFacts = {
@@ -164,11 +189,37 @@ export function MandatoryPhotosContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoContinue, petFactsKnown, profile, router, supabase, user]);
 
+  useEffect(() => {
+    if (!profile || !user || mode !== "pet_parent" || saving) return;
+    if (!petFactsKnown) return;
+    if (!isUsablePetName(petName)) return;
+    const trimmed = petName.trim();
+    const savedId = roleProgress(profile, "pet_parent").petId ?? "";
+    const key = `${petId ?? savedId}:${trimmed}`;
+    if (lastNameSave.current === key) return;
+    if (!petId && roleProgress(profile, "pet_parent").petName?.trim() === trimmed) {
+      lastNameSave.current = key;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      lastNameSave.current = key;
+      void saveMandatoryPetName(supabase, profile, trimmed)
+        .then((saved) => setProfileRow(saved))
+        .catch((err: unknown) => {
+          lastNameSave.current = "";
+          setError(err instanceof Error ? err.message : copy.petNameRequired);
+        });
+    }, 800);
+    return () => window.clearTimeout(timer);
+    // Name autosave writes only the pet draft name and onboarding progress.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, petFactsKnown, petId, petName, profile, saving, supabase, user]);
+
   async function onPetPhoto(file: File) {
-    if (!profile || !user) return;
+    if (!profile || !user) throw new Error(copy.photoRequired);
     if (!isUsablePetName(petName)) {
       setError(copy.petNameRequired);
-      return;
+      throw new Error(copy.petNameRequired);
     }
     setSaving(true);
     setError(null);
@@ -176,6 +227,7 @@ export function MandatoryPhotosContent() {
       const saved = await saveMandatoryPetDraft(supabase, profile, { petId, name: petName.trim() });
       setPetId(saved.petId);
       setProfileRow(saved.profile);
+      lastNameSave.current = `${saved.petId}:${petName.trim()}`;
       await uploadAndAttachPetPhotos(supabase, user.id, saved.petId, [file], petName.trim(), { append: true });
       const photos = await fetchPetPhotosForOwner(supabase, user.id, saved.petId);
       const existing = toExistingPetPhotos(photos);
@@ -183,8 +235,11 @@ export function MandatoryPhotosContent() {
       setExistingPetPhotos(existing);
       setHasPetPhoto(Boolean(stored));
       setPetPhotoUrl(stored?.url ?? null);
+      if (!stored) throw new Error(copy.photoRequired);
     } catch (err) {
-      setError(err instanceof Error ? err.message : copy.photoRequired);
+      const message = err instanceof Error ? err.message : copy.photoRequired;
+      setError(message);
+      throw err instanceof Error ? err : new Error(message);
     } finally {
       setSaving(false);
     }
@@ -287,7 +342,12 @@ export function MandatoryPhotosContent() {
             </label>
             <div>
               <p className="text-sm font-medium">{copy.petPhoto}</p>
-              <PetPhotoUpload petId={petId} existingPhotos={existingPetPhotos} onUploadPhoto={onPetPhoto} />
+              <PetPhotoUpload
+                petId={petId}
+                uploadBeforePetId={!petId}
+                existingPhotos={existingPetPhotos}
+                onUploadPhoto={onPetPhoto}
+              />
               {!hasPetPhoto ? <p className="mt-2 text-sm text-foreground/70">{copy.photoRequired}</p> : null}
             </div>
           </>

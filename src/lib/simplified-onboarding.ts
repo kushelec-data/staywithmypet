@@ -23,6 +23,8 @@ export type RoleOnboardingProgress = {
   choice?: OnboardingChoice | null;
   step?: 1 | 2;
   petId?: string | null;
+  /** Typed pet name, kept when a private draft does not exist yet. */
+  petName?: string | null;
   /** Set after stored photos for this role were verified. */
   photosReady?: boolean;
 };
@@ -79,6 +81,8 @@ export function roleProgress(
 
 export function needsOnboardingChoice(profile: ProfileRow | null): boolean {
   if (!profile?.role_chosen_at) return false;
+  // Adding the other role later uses /profile/setup and the existing pet form.
+  if (profile.role === "both") return false;
   const state = readSimplifiedOnboarding(profile.details);
   const entered = state.pendingChoice === true || Boolean(state.roles && Object.keys(state.roles).length > 0);
   if (!entered) return false;
@@ -102,6 +106,27 @@ export function petSpeciesForEssentials(species: string | null | undefined, deta
 export function isUsablePetName(name: string | null | undefined): boolean {
   const trimmed = name?.trim() ?? "";
   return trimmed.length > 0 && trimmed !== "Pet";
+}
+
+/**
+ * Resume the same private draft. A public pet is left untouched.
+ * The typed name survives in progress when the draft row does not exist yet.
+ */
+export function resumePrivatePetDraft(input: {
+  storedPetId?: string | null;
+  petIsPublic?: boolean | null;
+  petName?: string | null;
+  progressPetName?: string | null;
+  photoUrl?: string | null;
+}): { petId: string | null; name: string; photoUrl: string | null } {
+  const progressName = isUsablePetName(input.progressPetName) ? input.progressPetName!.trim() : "";
+  if (!input.storedPetId || input.petIsPublic !== false) {
+    return { petId: null, name: progressName, photoUrl: null };
+  }
+  const rowName = input.petName?.trim() ?? "";
+  const name = isUsablePetName(rowName) ? rowName : progressName || rowName;
+  const photoUrl = isStoredPetPhotoUrl(input.photoUrl) ? input.photoUrl!.trim() : null;
+  return { petId: input.storedPetId, name, photoUrl };
 }
 
 /**
@@ -135,6 +160,9 @@ export function needsMandatoryPhotoGate(
   facts?: OnboardingPhotoFacts,
 ): boolean {
   if (!profile?.role_chosen_at) return false;
+  // A Pet Friend who later adds Pet Parent keeps the friend dashboard.
+  // That parent side is completed on the existing pet form, not this gate.
+  if (profile.role === "both") return false;
   if (readSimplifiedOnboarding(profile.details).photoGate !== true) return false;
   if (hasChosenOnboardingPath(profile)) return false;
   return !mandatoryPhotosSatisfied(profile, facts);
