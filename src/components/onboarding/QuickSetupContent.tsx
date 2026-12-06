@@ -2,7 +2,7 @@
 
 import { ProfileAvatarUpload } from "@/components/profile/ProfileAvatarUpload";
 import { ProfileLocationField } from "@/components/profile/ProfileLocationField";
-import { PetPhotoUpload } from "@/components/pets/PetPhotoUpload";
+import { PetPhotoUpload, type ExistingPetPhotoItem } from "@/components/pets/PetPhotoUpload";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/context/AuthContext";
@@ -12,6 +12,7 @@ import { CANONICAL_CARE_TYPE_OPTIONS } from "@/lib/care-type-options";
 import { DASHBOARD_PATH, ROLE_ONBOARDING_PATH } from "@/lib/auth-routing";
 import { experienceLevelOptions } from "@/lib/pet-care-labels";
 import { fetchPetPhotosForOwner, uploadAndAttachPetPhotos } from "@/lib/pet-photos";
+import { photoPositionFromPetRow } from "@/lib/photo-position";
 import { PET_TYPE_OPTIONS } from "@/lib/pet-type-options";
 import {
   EMPTY_PROFILE_LOCATION_FORM,
@@ -44,6 +45,28 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 const SPECIES = ["dog", "cat", "rabbit", "bird", "other"] as const;
 
+function toExistingPetPhotos(
+  photos: Awaited<ReturnType<typeof fetchPetPhotosForOwner>>,
+): ExistingPetPhotoItem[] {
+  return photos
+    .slice()
+    .sort((a, b) => {
+      if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+      return a.sort_order - b.sort_order;
+    })
+    .map((photo) => ({
+      id: photo.id,
+      url: photo.public_url?.trim() || "",
+      isPrimary: photo.is_primary,
+      mediaType:
+        photo.media_type === "video" || /\.(mp4|webm|mov)(\?|$)/i.test(photo.public_url ?? "")
+          ? ("video" as const)
+          : ("image" as const),
+      position: photoPositionFromPetRow(photo),
+    }))
+    .filter((photo) => photo.url.length > 0);
+}
+
 function toggle(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
@@ -70,6 +93,7 @@ export function QuickSetupContent() {
   const [size, setSize] = useState("");
   const [petCare, setPetCare] = useState<string[]>([]);
   const [hasPetPhoto, setHasPetPhoto] = useState(false);
+  const [existingPetPhotos, setExistingPetPhotos] = useState<ExistingPetPhotoItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
@@ -121,7 +145,11 @@ export function QuickSetupContent() {
       const details = row.details;
       setPetCare(Array.isArray(details?.care_types) ? details.care_types.filter((item) => typeof item === "string") : []);
       const photos = await fetchPetPhotosForOwner(supabase, profile.id, petId);
-      if (!cancelled) setHasPetPhoto(photos.some((photo) => isStoredPetPhotoUrl(photo.public_url)));
+      if (!cancelled) {
+        const existing = toExistingPetPhotos(photos);
+        setExistingPetPhotos(existing);
+        setHasPetPhoto(existing.some((photo) => isStoredPetPhotoUrl(photo.url)));
+      }
     })();
     return () => {
       cancelled = true;
@@ -240,7 +268,9 @@ export function QuickSetupContent() {
     setProfileRow(saved.profile);
     await uploadAndAttachPetPhotos(supabase, user.id, saved.petId, [file], petName.trim(), { append: true });
     const photos = await fetchPetPhotosForOwner(supabase, user.id, saved.petId);
-    setHasPetPhoto(photos.some((photo) => isStoredPetPhotoUrl(photo.public_url)));
+    const existing = toExistingPetPhotos(photos);
+    setExistingPetPhotos(existing);
+    setHasPetPhoto(existing.some((photo) => isStoredPetPhotoUrl(photo.url)));
   }
 
   if (authLoading || profileLoading || !profile || !user || needsRoleOnboarding(profile)) return null;
@@ -307,7 +337,7 @@ export function QuickSetupContent() {
         <div className="mt-6 space-y-5">
           <div>
             <p className="text-sm font-medium">{copy.petPhoto}</p>
-            <PetPhotoUpload petId={petId} onUploadPhoto={onPetPhoto} />
+            <PetPhotoUpload petId={petId} existingPhotos={existingPetPhotos} onUploadPhoto={onPetPhoto} />
             {!hasPetPhoto ? <p className="mt-2 text-sm text-foreground/70">{copy.photoRequired}</p> : null}
           </div>
           <label className="block text-sm font-medium" htmlFor="pet-name">

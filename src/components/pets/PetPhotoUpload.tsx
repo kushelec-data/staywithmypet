@@ -180,7 +180,7 @@ export function PetPhotoUpload({
 
   useEffect(() => {
     if (!localModeEnabled) {
-      setLocalPreviews([]);
+      setLocalPreviews((current) => (current.length === 0 ? current : []));
       return;
     }
     const urls = pendingFiles.map((file) => URL.createObjectURL(file));
