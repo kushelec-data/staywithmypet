@@ -134,6 +134,8 @@ export type ProfileDetails = {
   has_nearby_park?: boolean | null;
   /** Custom language(s) when "Other" is selected in `profiles.languages`. */
   languages_other?: string | null;
+  /** Quick Setup progress. Kept so a refresh does not drop the saved step. */
+  simplified_onboarding?: Record<string, unknown>;
 };
 
 function strFrom(value: unknown): string | null {
@@ -317,6 +319,12 @@ export function parseProfileDetails(raw: unknown): ProfileDetails {
     has_garden: boolFrom(o.has_garden),
     has_nearby_park: boolFrom(o.has_nearby_park),
     languages_other: strFromOtherField(o.languages_other) || null,
+    simplified_onboarding:
+      o.simplified_onboarding &&
+      typeof o.simplified_onboarding === "object" &&
+      !Array.isArray(o.simplified_onboarding)
+        ? (o.simplified_onboarding as Record<string, unknown>)
+        : undefined,
   };
 }
 

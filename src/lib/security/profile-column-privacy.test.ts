@@ -113,6 +113,12 @@ describe("application reads use allowlisted profile interfaces", () => {
     expect(readSource("src/lib/profile-relations.ts")).toContain(MY_PROFILE_VIEW);
   });
 
+  it("quick setup reads owner details from my_profile", () => {
+    const source = readSource("src/lib/simplified-onboarding-save.ts");
+    expect(source).toContain('from("my_profile").select("details")');
+    expect(source).not.toContain('from("profiles").select("details")');
+  });
+
   it("owner profile save updates the session row instead of upserting private columns", () => {
     const source = readSource("src/lib/profile-load.ts");
     expect(source).not.toMatch(/\.upsert\(/);

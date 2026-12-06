@@ -22,7 +22,7 @@ export class QuickSetupListingGuardError extends Error {
 }
 
 async function loadDetails(supabase: SupabaseClient, userId: string): Promise<unknown> {
-  const { data, error } = await supabase.from("profiles").select("details").eq("id", userId).maybeSingle();
+  const { data, error } = await supabase.from("my_profile").select("details").eq("id", userId).maybeSingle();
   if (error) throw error;
   return data?.details ?? {};
 }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { DASHBOARD_PATH, PROFILE_SETUP_PATH, resolvePostAuthPath, resolvePostLoginPath } from "@/lib/auth-routing";
+import { parseProfileDetails } from "@/lib/profile-details";
 import { isPetFriendFindCareListingEligible } from "@/lib/profile-required-fields";
 import {
   isParentPetPubliclyListed,
@@ -275,5 +276,18 @@ describe("marketplace listing guard", () => {
     };
     const after = { ...before, display_name: "Ada" };
     expect(wouldNewlyListPetFriend(before, after)).toBe(false);
+  });
+});
+
+describe("profile details keep quick setup progress", () => {
+  it("keeps simplified onboarding and drops unrelated keys", () => {
+    const parsed = parseProfileDetails({
+      simplified_onboarding: { roles: { pet_parent: { petId: "pet-1", step: 2 } } },
+      kept_marker: "onboarding-test",
+    });
+    expect(parsed.simplified_onboarding).toEqual({
+      roles: { pet_parent: { petId: "pet-1", step: 2 } },
+    });
+    expect(parsed).not.toHaveProperty("kept_marker");
   });
 });
