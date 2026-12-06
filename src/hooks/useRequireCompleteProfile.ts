@@ -1,6 +1,12 @@
 "use client";
 
 import { DASHBOARD_PATH, ROLE_ONBOARDING_PATH } from "@/lib/auth-routing";
+import {
+  isSimplifiedOnboardingEnabled,
+  needsOnboardingChoice,
+  ONBOARDING_PATH,
+  QUICK_SETUP_PATH,
+} from "@/lib/simplified-onboarding";
 import { isEnablingSecondRole, parseProfileSetupEnableParam } from "@/lib/profile-mode";
 import { isProfileFormPath, shouldRedirectIncompleteProfileToSetup } from "@/lib/profile-route-guard";
 import { useAuth } from "@/context/AuthContext";
@@ -26,6 +32,13 @@ export function useRequireCompleteProfile() {
 
   const onRoleOnboardingPage =
     pathname === ROLE_ONBOARDING_PATH || pathname.startsWith(`${ROLE_ONBOARDING_PATH}/`);
+  const onSimplifiedOnboardingPage =
+    pathname === ONBOARDING_PATH ||
+    pathname.startsWith(`${ONBOARDING_PATH}/`) ||
+    pathname === QUICK_SETUP_PATH ||
+    pathname.startsWith(`${QUICK_SETUP_PATH}/`);
+  const simplifiedOnboarding = isSimplifiedOnboardingEnabled();
+  const choicePending = simplifiedOnboarding && needsOnboardingChoice(profile);
 
   const onProfileFormPage = isProfileFormPath(pathname);
   const redirectIncompleteToSetup = shouldRedirectIncompleteProfileToSetup(pathname);
@@ -48,11 +61,16 @@ export function useRequireCompleteProfile() {
     }
 
     if (!rolePending && onRoleOnboardingPage) {
-      router.replace(DASHBOARD_PATH);
+      router.replace(choicePending ? ONBOARDING_PATH : DASHBOARD_PATH);
       return;
     }
 
-    if (isIncomplete && redirectIncompleteToSetup) {
+    if (choicePending && !onSimplifiedOnboardingPage && !onRoleOnboardingPage) {
+      router.replace(ONBOARDING_PATH);
+      return;
+    }
+
+    if (!simplifiedOnboarding && isIncomplete && redirectIncompleteToSetup) {
       router.replace(SETUP_PATH);
       return;
     }
@@ -68,6 +86,9 @@ export function useRequireCompleteProfile() {
     sessionError,
     user,
     rolePending,
+    choicePending,
+    simplifiedOnboarding,
+    onSimplifiedOnboardingPage,
     isIncomplete,
     onRoleOnboardingPage,
     onProfileFormPage,
@@ -79,7 +100,8 @@ export function useRequireCompleteProfile() {
 
   const redirectToRole = rolePending && !onRoleOnboardingPage;
   const redirectFromRole = !rolePending && onRoleOnboardingPage;
-  const redirectToSetup = !rolePending && isIncomplete && redirectIncompleteToSetup;
+  const redirectToChoice = choicePending && !onSimplifiedOnboardingPage && !onRoleOnboardingPage;
+  const redirectToSetup = !simplifiedOnboarding && !rolePending && isIncomplete && redirectIncompleteToSetup;
   const redirectFromSetup =
     !rolePending && !isIncomplete && pathname === SETUP_PATH && !enablingSecondRole;
 
@@ -87,7 +109,7 @@ export function useRequireCompleteProfile() {
     Boolean(user) &&
     !authLoading &&
     !profileLoading &&
-    (redirectToRole || redirectFromRole || redirectToSetup || redirectFromSetup);
+    (redirectToRole || redirectFromRole || redirectToChoice || redirectToSetup || redirectFromSetup);
 
   return {
     ready: !authLoading && !profileLoading && !pendingRedirect,

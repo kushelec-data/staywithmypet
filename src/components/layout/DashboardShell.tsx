@@ -7,6 +7,7 @@ import { useProfile } from "@/context/ProfileContext";
 import { sidebarSectionsForActiveMode } from "@/lib/account-nav";
 import { resolveActiveMode, sidebarModeControlForProfile } from "@/lib/profile-mode";
 import { DASHBOARD_PATH } from "@/lib/auth-routing";
+import { isSimplifiedOnboardingEnabled } from "@/lib/simplified-onboarding";
 import { AccountSidebar } from "@/components/account/AccountSidebar";
 import { DashboardAccountNavStrip } from "@/components/dashboard/DashboardAccountNavStrip";
 import { DashboardBreadcrumb } from "@/components/dashboard/DashboardBreadcrumb";
@@ -142,7 +143,7 @@ export function DashboardShell({
         <div className={`${ACCOUNT_CALLOUT_CLASS} mb-6 p-4`}>
           <p className="font-heading text-sm font-semibold text-foreground">{t.account.completeProfileTitle}</p>
           <p className="mt-1 text-sm text-muted">{t.account.completeProfileBody}</p>
-          <Button href="/profile/setup" size="sm" className="mt-3">
+          <Button href={isSimplifiedOnboardingEnabled() ? "/onboarding/quick" : "/profile/setup"} size="sm" className="mt-3">
             {t.account.completeProfileCta}
           </Button>
         </div>

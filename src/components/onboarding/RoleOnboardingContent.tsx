@@ -11,6 +11,13 @@ import { DASHBOARD_PATH, PROFILE_SETUP_PATH } from "@/lib/auth-routing";
 import { saveUserRole } from "@/lib/profile-setup";
 import { isProfileIncomplete, needsRoleOnboarding } from "@/lib/profile-utils";
 import {
+  isSimplifiedOnboardingEnabled,
+  needsOnboardingChoice,
+  ONBOARDING_PATH,
+  onboardingModeForProfile,
+} from "@/lib/simplified-onboarding";
+import { markOnboardingChoicePending } from "@/lib/simplified-onboarding-save";
+import {
   canSaveOnboardingRole,
   initialOnboardingRoleSelection,
   onboardingSelectionFromProfile,
@@ -72,7 +79,7 @@ export function RoleOnboardingContent() {
       return;
     }
     if (!profileLoading && profile && !needsRoleOnboarding(profile)) {
-      router.replace(DASHBOARD_PATH);
+      router.replace(needsOnboardingChoice(profile) ? ONBOARDING_PATH : DASHBOARD_PATH);
     }
   }, [authLoading, user, profile, profileLoading, router]);
 
@@ -105,8 +112,18 @@ export function RoleOnboardingContent() {
       setProfileRow(saved);
       const { sendWelcomeEmailsAction } = await import("@/app/actions/email-events");
       void sendWelcomeEmailsAction(role);
-      await refreshProfile();
-      router.push(isProfileIncomplete(saved) ? PROFILE_SETUP_PATH : DASHBOARD_PATH);
+      if (isSimplifiedOnboardingEnabled()) {
+        const pending = await markOnboardingChoicePending(
+          supabase,
+          user.id,
+          onboardingModeForProfile(saved),
+        );
+        setProfileRow(pending);
+        router.push(ONBOARDING_PATH);
+      } else {
+        await refreshProfile();
+        router.push(isProfileIncomplete(saved) ? PROFILE_SETUP_PATH : DASHBOARD_PATH);
+      }
       router.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : t.onboarding.role.saveError;

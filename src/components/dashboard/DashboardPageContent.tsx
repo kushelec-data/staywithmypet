@@ -10,6 +10,7 @@ import {
   DashboardInfoCard,
 } from "@/components/dashboard/DashboardInfoCard";
 import { DashboardProfileHero } from "@/components/dashboard/DashboardProfileHero";
+import { EssentialSetupCard } from "@/components/dashboard/EssentialSetupCard";
 import { ExpandableBioText } from "@/components/profile/public/ExpandableBioText";
 import { DashboardReviewPromptBanner } from "@/components/dashboard/DashboardReviewPromptBanner";
 import { DashboardMatchBanner } from "@/components/dashboard/DashboardMatchBanner";
@@ -291,6 +292,8 @@ export function DashboardPageContent() {
             reviewsCount={reviewsCount}
           />
         </section>
+
+        <EssentialSetupCard profile={profile} userId={user.id} completeness={completeness} />
 
         {snapshot.pendingReviewBooking ? (
           <section aria-label="Review prompt">
