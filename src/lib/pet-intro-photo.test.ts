@@ -82,6 +82,35 @@ describe("normalizePetPhotosJoin", () => {
   });
 });
 
+describe("pending draft species", () => {
+  it("does not present the placeholder species as a chosen species", () => {
+    const intro = mapRowToPetIntro({
+      id: "pet-mochi",
+      name: "Mochi",
+      species: "other",
+      details: { onboarding_species_pending: true },
+    });
+
+    expect(intro.speciesPending).toBe(true);
+    expect(intro.speciesLabel).toBe("");
+    expect(intro.compactLines.join(" ")).not.toMatch(/other/i);
+    expect(intro.careSummary).not.toMatch(/other/i);
+  });
+
+  it("keeps a deliberately chosen other species", () => {
+    const intro = mapRowToPetIntro({
+      id: "pet-nix",
+      name: "Nix",
+      species: "other",
+      details: { onboarding_species_pending: false },
+    });
+
+    expect(intro.speciesPending).toBe(false);
+    expect(intro.speciesLabel).toBe("other");
+    expect(intro.compactLines.join(" ")).toMatch(/other/i);
+  });
+});
+
 describe("mapRowToPetIntro photo mapping", () => {
   it("maps a single embedded photo row into primaryPhotoUrl", () => {
     const intro = mapRowToPetIntro({

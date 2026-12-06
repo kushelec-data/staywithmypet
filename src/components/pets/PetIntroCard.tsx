@@ -50,7 +50,8 @@ export function PetIntroCard({
   const showManageLinks = isDashboard || isList;
   const publicHref = publicProfileHref ?? publicPetHref(pet.id);
   const editLink = editHref ?? (showManageLinks ? `/pets/${pet.id}/edit` : undefined);
-  const lines = compactOverview ? pet.compactLines.slice(0, 2) : pet.compactLines;
+  const factLines = compactOverview ? pet.compactLines.slice(0, 2) : pet.compactLines;
+  const lines = pet.speciesPending ? [dh.speciesNotSelected, ...factLines] : factLines;
 
   return (
     <article

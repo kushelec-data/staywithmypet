@@ -81,6 +81,8 @@ export type PetIntroDisplay = {
   isActive: boolean;
   /** True when temperament, traits, or notes describe the pet. */
   hasPersonality: boolean;
+  /** Stored species is the private draft placeholder, not a chosen species. */
+  speciesPending?: boolean;
 };
 
 /** Normalize Supabase `pet_photos` embed (array or single row). */
@@ -135,6 +137,11 @@ function strArrFrom(value: unknown): string[] {
 function detailsOf(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   return raw as Record<string, unknown>;
+}
+
+/** Draft pets store `other` until Quick Setup. That value is not a chosen species. */
+function isOnboardingSpeciesPending(details: Record<string, unknown>): boolean {
+  return details.onboarding_species_pending === true;
 }
 
 function pickStr(column: unknown, details: Record<string, unknown>, key: string): string | null {
@@ -232,7 +239,12 @@ export function buildCompactPetLines(
   const details = detailsOf(row.details);
   const species = normalizeSpecies(row.species);
   const breed = resolveRowBreedDisplay(row, species);
-  const typeLabel = breed && species !== "other" ? breed : speciesDisplayLabel(species, breed);
+  const speciesPending = isOnboardingSpeciesPending(details);
+  const typeLabel = speciesPending
+    ? null
+    : breed && species !== "other"
+      ? breed
+      : speciesDisplayLabel(species, breed);
   const weightShort = options.weightShort;
   const ageDisplay = options.ageDisplay;
 
@@ -272,8 +284,9 @@ export function buildPetCareSummary(row: PetIntroRow): string {
 
   const breed = resolveRowBreedDisplay(row, normalizeSpecies(row.species));
   const species = normalizeSpecies(row.species);
-  const speciesLabel = speciesDisplayLabel(species, breed);
-  const displayType = breed && species !== "other" ? breed : speciesLabel;
+  const speciesPending = isOnboardingSpeciesPending(details);
+  const speciesLabel = speciesPending ? "" : speciesDisplayLabel(species, breed);
+  const displayType = speciesPending ? "" : breed && species !== "other" ? breed : speciesLabel;
   const rawSize = pickStr(row.size_label, details, "size_label");
   const weightKey = normalizePetWeightStorageValue(rawSize);
   const weightShort = weightKey ? petWeightCategoryShortLabel(weightKey) : null;
@@ -305,7 +318,7 @@ export function buildPetCareSummary(row: PetIntroRow): string {
 
   let intro = `${name} is`;
   if (weightShort) intro += ` a ${weightShort}`;
-  intro += ` ${displayType}`;
+  if (displayType) intro += ` ${displayType}`;
   if (traitPhrase) intro += ` who is ${traitPhrase}`;
   intro += ".";
 
@@ -350,6 +363,7 @@ export function mapRowToPetIntro(
 ): PetIntroDisplay {
   const details = detailsOf(row.details);
   const species = normalizeSpecies(row.species);
+  const speciesPending = isOnboardingSpeciesPending(details);
   const breed = resolveRowBreedDisplay(row, species);
   const dates = normalizeAvailabilityDates(
     row.availability_dates ?? details.availability_dates,
@@ -373,7 +387,7 @@ export function mapRowToPetIntro(
     name: strFrom(row.name) ?? "Pet",
     species,
     breed,
-    speciesLabel: speciesDisplayLabel(species, breed),
+    speciesLabel: speciesPending ? "" : speciesDisplayLabel(species, breed),
     ageLabel,
     sizeLabel: sizeLabelForRow,
     weightDisplayShort,
@@ -396,6 +410,7 @@ export function mapRowToPetIntro(
     photoPositions: photoPositionsByUrl(photos),
     isActive: row.is_active !== false,
     hasPersonality: petHasPersonalityInput(row),
+    speciesPending,
   };
 }
 

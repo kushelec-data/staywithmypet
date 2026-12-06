@@ -851,6 +851,7 @@ export const et = {
     addLocationInProfile: "Lisa aadress profiilis",
     yourPublicProfile: "Sinu avalik profiil",
     editPet: "Muuda lemmikut",
+    speciesNotSelected: "Liiki ei ole valitud",
     profileVisibility: {
       hidden: "Peidetud",
       public: "Avalik",

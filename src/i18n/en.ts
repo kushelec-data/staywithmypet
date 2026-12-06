@@ -848,6 +848,7 @@ export const en = {
     addLocationInProfile: "Add address in profile",
     yourPublicProfile: "Your public profile",
     editPet: "Edit pet",
+    speciesNotSelected: "Species not selected",
     profileVisibility: {
       hidden: "Hidden",
       public: "Public",
