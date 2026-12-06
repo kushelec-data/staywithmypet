@@ -92,9 +92,9 @@ describe("simplified onboarding routing", () => {
 
 describe("simplified onboarding flag", () => {
   it("fails closed unless the flag is exactly true", () => {
-    expect(isSimplifiedOnboardingEnabled({} as NodeJS.ProcessEnv)).toBe(false);
-    expect(isSimplifiedOnboardingEnabled({ NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED: "false" } as NodeJS.ProcessEnv)).toBe(false);
-    expect(isSimplifiedOnboardingEnabled({ NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED: "true" } as NodeJS.ProcessEnv)).toBe(true);
+    expect(isSimplifiedOnboardingEnabled(undefined)).toBe(false);
+    expect(isSimplifiedOnboardingEnabled("false")).toBe(false);
+    expect(isSimplifiedOnboardingEnabled("true")).toBe(true);
   });
 });
 

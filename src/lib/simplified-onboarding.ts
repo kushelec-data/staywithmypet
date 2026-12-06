@@ -25,13 +25,11 @@ export type SimplifiedOnboardingState = {
   roles?: Partial<Record<ProfileActiveMode, RoleOnboardingProgress>>;
 };
 
-const FLAG = "NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED";
-
 /** Fail closed. Any value other than the exact string "true" keeps today's routing. */
 export function isSimplifiedOnboardingEnabled(
-  env: NodeJS.ProcessEnv = process.env,
+  value: string | undefined = process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED,
 ): boolean {
-  return env[FLAG]?.trim() === "true";
+  return value?.trim() === "true";
 }
 
 export function readSimplifiedOnboarding(details: unknown): SimplifiedOnboardingState {
