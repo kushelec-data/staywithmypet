@@ -1,10 +1,10 @@
-import { PASSWORD_RESET_PATH } from "@/lib/auth-recovery";
+import { confirmExchangeErrorPath, implicitConfirmBootstrapHtml } from "@/lib/auth-implicit-confirm";
 import { logRecoveryExchangeDev, recoveryTypeFromQuery } from "@/lib/auth-recovery-dev";
 import { ensureOAuthProfile, waitForAuthUser } from "@/lib/auth-callback";
 import { resolveConfirmRedirectPath } from "@/lib/auth-confirm-redirect";
 import { createRouteHandlerClient } from "@/lib/supabase/route-handler";
 import type { EmailOtpType, SupabaseClient } from "@supabase/supabase-js";
-import { type NextRequest, type NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
@@ -38,9 +38,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (error) {
-      return redirectTo(
-        `${PASSWORD_RESET_PATH}?recovery_error=${encodeURIComponent(error.message)}`,
-      );
+      return redirectTo(confirmExchangeErrorPath(typeRaw, requestedNext, error.message));
     }
 
     return finishConfirm(supabase, redirectTo, typeRaw, requestedNext);
@@ -55,17 +53,19 @@ export async function GET(request: NextRequest) {
     });
 
     if (error) {
-      return redirectTo(
-        `${PASSWORD_RESET_PATH}?recovery_error=${encodeURIComponent(error.message)}`,
-      );
+      return redirectTo(confirmExchangeErrorPath(typeRaw, requestedNext, error.message));
     }
 
     return finishConfirm(supabase, redirectTo, typeRaw, requestedNext);
   }
 
-  return redirectTo(
-    `${PASSWORD_RESET_PATH}?recovery_error=${encodeURIComponent("Missing recovery token.")}`,
-  );
+  return new NextResponse(implicitConfirmBootstrapHtml(), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 async function finishConfirm(

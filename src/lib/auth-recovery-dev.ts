@@ -1,16 +1,40 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 
+const SENSITIVE_AUTH_PARAMS = new Set([
+  "code",
+  "token",
+  "token_hash",
+  "access_token",
+  "refresh_token",
+  "provider_token",
+  "id_token",
+]);
+
 export type RecoveryUrlDebug = {
   href: string;
   pathname: string;
   query: Record<string, string | null>;
-  hash: Record<string, string>;
   recoveryType: string | null;
   hasCode: boolean;
   hasTokenHash: boolean;
   hasHashAccessToken: boolean;
   hasHashRefreshToken: boolean;
 };
+
+/** Debug views and logs may show that a token exists, never the token itself. */
+export function redactAuthDebugHref(href: string): string {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return "[redacted]";
+  }
+  url.hash = "";
+  for (const key of [...url.searchParams.keys()]) {
+    if (SENSITIVE_AUTH_PARAMS.has(key)) url.searchParams.set(key, "redacted");
+  }
+  return url.toString();
+}
 
 export function isRecoveryDebugEnabled(): boolean {
   return process.env.NODE_ENV !== "production";
@@ -20,19 +44,21 @@ export function captureRecoveryUrlDebug(): RecoveryUrlDebug | null {
   if (typeof window === "undefined") return null;
 
   const url = new URL(window.location.href);
-  const query = Object.fromEntries(url.searchParams.entries()) as Record<string, string | null>;
-  const hash = Object.fromEntries(new URLSearchParams(url.hash.replace(/^#/, "")).entries());
+  const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
+  const query: Record<string, string | null> = {};
+  for (const [key, value] of url.searchParams.entries()) {
+    query[key] = SENSITIVE_AUTH_PARAMS.has(key) ? "redacted" : value;
+  }
 
   return {
-    href: url.href,
+    href: redactAuthDebugHref(url.href),
     pathname: url.pathname,
     query,
-    hash,
-    recoveryType: query.type ?? hash.type ?? null,
-    hasCode: Boolean(query.code),
-    hasTokenHash: Boolean(query.token_hash),
-    hasHashAccessToken: Boolean(hash.access_token),
-    hasHashRefreshToken: Boolean(hash.refresh_token),
+    recoveryType: query.type ?? hashParams.get("type"),
+    hasCode: Boolean(url.searchParams.get("code")),
+    hasTokenHash: Boolean(url.searchParams.get("token_hash")),
+    hasHashAccessToken: Boolean(hashParams.get("access_token")),
+    hasHashRefreshToken: Boolean(hashParams.get("refresh_token")),
   };
 }
 

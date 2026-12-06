@@ -79,8 +79,30 @@ export function ResetPasswordForm() {
         setDebugSnapshot(captureRecoveryUrlDebug());
       }
 
+      const hashParams =
+        typeof window !== "undefined" ? parseAuthHash(window.location.hash) : {};
+      const accessToken = hashParams.access_token;
+      const refreshToken = hashParams.refresh_token;
+      const hashType = hashParams.type ?? null;
+
+      if (
+        accessToken &&
+        refreshToken &&
+        hashType !== "recovery" &&
+        typeof window !== "undefined"
+      ) {
+        handledRef.current = true;
+        const next = searchParams.get("next");
+        const safeNext =
+          next && next.startsWith("/") && !next.startsWith("//")
+            ? `?next=${encodeURIComponent(next)}`
+            : "";
+        window.location.replace(`/auth/session${safeNext}${window.location.hash}`);
+        return;
+      }
+
       const recoveryError = searchParams.get("recovery_error");
-      if (recoveryError) {
+      if (recoveryError && !(accessToken && refreshToken)) {
         if (cancelled) return;
         setSessionReady(false);
         setError(decodeURIComponent(recoveryError));
@@ -101,17 +123,15 @@ export function ResetPasswordForm() {
           next: PASSWORD_RESET_PATH,
         });
         if (showRecoveryDebug) {
-          console.info("[auth:recovery:redirect-to-confirm]", { confirmPath, code: Boolean(code), tokenHash: Boolean(tokenHash), type });
+          console.info("[auth:recovery:redirect-to-confirm]", {
+            code: Boolean(code),
+            tokenHash: Boolean(tokenHash),
+            type,
+          });
         }
         window.location.replace(confirmPath);
         return;
       }
-
-      const hashParams =
-        typeof window !== "undefined" ? parseAuthHash(window.location.hash) : {};
-      const accessToken = hashParams.access_token;
-      const refreshToken = hashParams.refresh_token;
-      const hashType = hashParams.type ?? null;
 
       if (accessToken && refreshToken) {
         handledRef.current = true;

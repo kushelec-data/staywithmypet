@@ -1,4 +1,5 @@
 import { STATUS_ALERT_WARNING_CLASS } from "@/lib/status-colors";
+import { redactAuthDebugHref } from "@/lib/auth-recovery-dev";
 import {
   EXPECTED_PRODUCTION_SIGNUP_CALLBACK,
   type SignupDebugSnapshot,
@@ -37,7 +38,7 @@ export function SignupDebugPanel({ snapshot }: SignupDebugPanelProps) {
           label="emailConfirmedAt"
           value={snapshot.emailConfirmedAt ?? "(null)"}
         />
-        <DebugRow label="emailRedirectTo" value={snapshot.emailRedirectTo} />
+        <DebugRow label="emailRedirectTo" value={redactAuthDebugHref(snapshot.emailRedirectTo)} />
         <DebugRow
           label="supabaseError"
           value={snapshot.supabaseError ?? "(none)"}
