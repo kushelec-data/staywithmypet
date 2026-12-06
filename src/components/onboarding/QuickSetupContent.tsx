@@ -8,12 +8,14 @@ import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useProfile } from "@/context/ProfileContext";
-import { CANONICAL_CARE_TYPE_OPTIONS } from "@/lib/care-type-options";
+import { CANONICAL_CARE_TYPE_OPTIONS, localizeCareTypeLabel } from "@/lib/care-type-options";
 import { DASHBOARD_PATH, ROLE_ONBOARDING_PATH } from "@/lib/auth-routing";
 import { experienceLevelOptions } from "@/lib/pet-care-labels";
 import { fetchPetPhotosForOwner, uploadAndAttachPetPhotos } from "@/lib/pet-photos";
 import { photoPositionFromPetRow } from "@/lib/photo-position";
 import { PET_TYPE_OPTIONS } from "@/lib/pet-type-options";
+import { PET_WEIGHT_CATEGORY_OPTIONS } from "@/lib/pet-weight";
+import { toProfileLabeledChipOptions } from "@/lib/profile-option-labels";
 import {
   EMPTY_PROFILE_LOCATION_FORM,
   hasSavedProfileLocation,
@@ -42,7 +44,6 @@ import {
   saveQuickSetupFriendStep,
   saveQuickSetupPetDraft,
 } from "@/lib/simplified-onboarding-save";
-import { sizeOptions } from "@/lib/legacy/search-filters";
 import { createClient } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -77,11 +78,36 @@ function toggle(list: string[], value: string): string[] {
 
 export function QuickSetupContent() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { user, loading: authLoading } = useAuth();
   const { profile, loading: profileLoading, setProfileRow } = useProfile();
   const supabase = useMemo(() => createClient(), []);
   const copy = t.onboarding.quick;
+  const speciesOptions = useMemo(
+    () =>
+      toProfileLabeledChipOptions(
+        SPECIES.map((value) => ({
+          value,
+          label: PET_TYPE_OPTIONS.find((option) => option.value === value)?.label ?? value,
+        })),
+        locale,
+      ),
+    [locale],
+  );
+  const sizeSelectOptions = useMemo(
+    () => toProfileLabeledChipOptions(PET_WEIGHT_CATEGORY_OPTIONS, locale),
+    [locale],
+  );
+  const petTypeLabels = useMemo(() => {
+    const options = toProfileLabeledChipOptions(PET_TYPE_OPTIONS, locale);
+    return Object.fromEntries(options.map((option) => [option.value, option.label]));
+  }, [locale]);
+  const careLabels = useMemo(() => {
+    const careCopy = t.bookings.careTypes;
+    return Object.fromEntries(
+      CANONICAL_CARE_TYPE_OPTIONS.map((value) => [value, localizeCareTypeLabel(value, locale, careCopy) ?? value]),
+    );
+  }, [locale, t.bookings.careTypes]);
   const mode = profile ? onboardingModeForProfile(profile) : "pet_parent";
   const progress = roleProgress(profile, mode);
   const [step, setStep] = useState<1 | 2>(1);
@@ -337,8 +363,8 @@ export function QuickSetupContent() {
         </div>
       ) : mode === "pet_friend" ? (
         <div className="mt-6 space-y-5">
-          <ChipGroup label={copy.petTypes} values={PET_TYPE_OPTIONS.map((option) => option.value)} labels={Object.fromEntries(PET_TYPE_OPTIONS.map((option) => [option.value, option.label]))} selected={petTypes} onToggle={(value) => setPetTypes((current) => toggle(current, value))} />
-          <ChipGroup label={copy.services} values={[...CANONICAL_CARE_TYPE_OPTIONS]} selected={services} onToggle={(value) => setServices((current) => toggle(current, value))} />
+          <ChipGroup label={copy.petTypes} values={PET_TYPE_OPTIONS.map((option) => option.value)} labels={petTypeLabels} selected={petTypes} onToggle={(value) => setPetTypes((current) => toggle(current, value))} />
+          <ChipGroup label={copy.services} values={[...CANONICAL_CARE_TYPE_OPTIONS]} labels={careLabels} selected={services} onToggle={(value) => setServices((current) => toggle(current, value))} />
           <label className="block text-sm font-medium" htmlFor="quick-experience">
             {copy.experience}
             <select id="quick-experience" className="mt-1 w-full rounded-xl border border-foreground/15 px-3 py-2" value={experience} onChange={(event) => setExperience(event.target.value)}>
@@ -364,10 +390,10 @@ export function QuickSetupContent() {
               <input id="pet-name" className="mt-1 w-full rounded-xl border border-foreground/15 px-3 py-2" value={petName} onChange={(event) => setPetName(event.target.value)} />
             </label>
           ) : null}
-          <SelectField id="pet-species" label={copy.species} value={species} onChange={setSpecies} options={SPECIES.map((value) => ({ value, label: value }))} />
+          <SelectField id="pet-species" label={copy.species} value={species} onChange={setSpecies} options={speciesOptions} />
           <SelectField id="pet-age" label={copy.age} value={age} onChange={setAge} options={[{ value: "young", label: copy.ages.young }, { value: "adult", label: copy.ages.adult }, { value: "senior", label: copy.ages.senior }]} />
-          <SelectField id="pet-size" label={copy.size} value={size} onChange={setSize} options={sizeOptions.map((value) => ({ value, label: value.replaceAll("_", " ") }))} />
-          <ChipGroup label={copy.care} values={[...CANONICAL_CARE_TYPE_OPTIONS]} selected={petCare} onToggle={(value) => setPetCare((current) => toggle(current, value))} />
+          <SelectField id="pet-size" label={copy.size} value={size} onChange={setSize} options={sizeSelectOptions} />
+          <ChipGroup label={copy.care} values={[...CANONICAL_CARE_TYPE_OPTIONS]} labels={careLabels} selected={petCare} onToggle={(value) => setPetCare((current) => toggle(current, value))} />
         </div>
       )}
 

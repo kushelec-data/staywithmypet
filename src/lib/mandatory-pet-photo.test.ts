@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolvePetPhotoUploadMode } from "@/lib/pet-photo-upload-mode";
-import { saveMandatoryPetDraft, saveMandatoryPetName } from "@/lib/simplified-onboarding-save";
+import { saveMandatoryPetDraft, saveMandatoryPetName, saveQuickSetupPetDraft } from "@/lib/simplified-onboarding-save";
+import { isParentPetPubliclyListed, isQuickSetupComplete, missingEssentialFields, ONBOARDING_DRAFT_SPECIES, petSpeciesForEssentials } from "@/lib/simplified-onboarding";
 import type { ProfileRow } from "@/lib/profile-utils";
 
 const state = vi.hoisted(() => ({
@@ -27,7 +28,7 @@ function parentProfile(details: unknown = {}): ProfileRow {
   } as ProfileRow;
 }
 
-type PetRow = { id: string; name: string; is_public: boolean };
+type PetRow = { id: string; name: string; is_public: boolean; details?: unknown };
 
 function createSupabase(pet: { current: PetRow | null }, details: { current: unknown }) {
   const inserts: Record<string, unknown>[] = [];
@@ -205,5 +206,109 @@ describe("mandatory pet photo upload", () => {
     expect(pet.current).toEqual({ id: "pet-public", name: "Listed", is_public: true });
     const detailsRecord = saved.details as { living_situation: { living_type: string } };
     expect(detailsRecord.living_situation).toEqual({ living_type: "house" });
+  });
+});
+
+describe("private draft species placeholder", () => {
+  const pendingDetails = { onboarding_species_pending: true };
+
+  it("is never shown as the chosen Quick Setup species", () => {
+    expect(ONBOARDING_DRAFT_SPECIES).toBe("other");
+    expect(petSpeciesForEssentials("other", pendingDetails)).toBe("");
+    expect(petSpeciesForEssentials("other", { onboarding_species_pending: false })).toBe("other");
+    const quick = readFileSync(join(process.cwd(), "src/components/onboarding/QuickSetupContent.tsx"), "utf8");
+    expect(quick).toContain('const [species, setSpecies] = useState("")');
+    expect(quick).toContain("setSpecies(petSpeciesForEssentials(");
+    expect(quick).not.toContain("setSpecies(ONBOARDING_DRAFT_SPECIES)");
+    expect(quick).not.toContain('setSpecies("other")');
+  });
+
+  it("does not count toward Essential Setup completion", () => {
+    const species = petSpeciesForEssentials("other", pendingDetails);
+    const fields = {
+      displayName: "Ada",
+      hasPhoto: true,
+      hasLocation: true,
+      petTypes: 0,
+      careServices: 0,
+      hasExperience: false,
+      petName: "Lumi",
+      petSpecies: species,
+      petAge: "adult",
+      petSize: "under_5_kg",
+      petCareServices: 1,
+      hasPetPhoto: true,
+    };
+    expect(isQuickSetupComplete("pet_parent", fields)).toBe(false);
+    expect(
+      missingEssentialFields("pet_parent", {
+        ...fields,
+        pets: [{ name: "Lumi", species, age: "adult", size: "under_5_kg", careServices: 1, hasPhoto: true }],
+      }),
+    ).toEqual(["pet_species"]);
+    expect(isQuickSetupComplete("pet_parent", { ...fields, petSpecies: "dog" })).toBe(true);
+  });
+
+  it("cannot publish an incomplete pet from the placeholder alone", () => {
+    const draft = {
+      name: "Lumi",
+      species: petSpeciesForEssentials("other", pendingDetails),
+      age: "",
+      size: "",
+      careServices: 0,
+      hasPhoto: true,
+      isPublic: false,
+      isActive: true,
+    };
+    expect(isParentPetPubliclyListed(true, draft)).toBe(false);
+    expect(isParentPetPubliclyListed(true, { ...draft, species: "other" })).toBe(false);
+    const save = readFileSync(join(process.cwd(), "src/lib/simplified-onboarding-save.ts"), "utf8");
+    expect(save).toContain("species: ONBOARDING_DRAFT_SPECIES");
+    expect(save).toContain("onboarding_species_pending: true");
+    expect(save).toContain("is_public: false");
+    expect(save).not.toMatch(/is_public:\s*true/);
+    const quick = readFileSync(join(process.cwd(), "src/components/onboarding/QuickSetupContent.tsx"), "utf8");
+    const photos = readFileSync(join(process.cwd(), "src/components/onboarding/MandatoryPhotosContent.tsx"), "utf8");
+    expect(quick).not.toMatch(/is_public:\s*true/);
+    expect(photos).not.toMatch(/is_public:\s*true/);
+  });
+
+  it("is replaced when Quick Setup saves a real species", async () => {
+    const pet = {
+      current: {
+        id: "pet-1",
+        name: "Lumi",
+        is_public: false,
+        details: pendingDetails,
+      } as PetRow | null,
+    };
+    const details = { current: {} as unknown };
+    state.profile = parentProfile();
+    const db = createSupabase(pet, details);
+    const saved = await saveQuickSetupPetDraft(db.client, state.profile as ProfileRow, {
+      petId: "pet-1",
+      name: "Lumi",
+      species: "dog",
+      age: "adult",
+      size: "under_5_kg",
+      careServices: ["Daycare"],
+    });
+    expect(db.inserts).toHaveLength(0);
+    expect(db.petUpdates).toHaveLength(1);
+    expect(db.petUpdates[0]).toMatchObject({
+      name: "Lumi",
+      species: "dog",
+      age_label: "adult",
+      size_label: "under_5_kg",
+      is_active: true,
+      details: {
+        onboarding_species_pending: false,
+        care_types: ["Daycare"],
+      },
+    });
+    expect(db.petUpdates[0]).not.toHaveProperty("is_public");
+    expect(pet.current?.is_public).toBe(false);
+    expect(saved.petId).toBe("pet-1");
+    expect(petSpeciesForEssentials("dog", { onboarding_species_pending: false })).toBe("dog");
   });
 });

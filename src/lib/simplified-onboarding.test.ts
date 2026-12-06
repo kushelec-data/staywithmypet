@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { en } from "@/i18n/en";
+import { et } from "@/i18n/et";
 import {
   DASHBOARD_PATH,
   initialOnboardingHoldPath,
@@ -9,8 +11,12 @@ import {
   resolvePostLoginPath,
   ROLE_ONBOARDING_PATH,
 } from "@/lib/auth-routing";
+import { CANONICAL_CARE_TYPE_OPTIONS, localizeCareTypeLabel } from "@/lib/care-type-options";
 import { parseProfileDetails } from "@/lib/profile-details";
 import { evaluateProfileRequiredFields, isPetFriendFindCareListingEligible } from "@/lib/profile-required-fields";
+import { PET_TYPE_OPTIONS } from "@/lib/pet-type-options";
+import { PET_WEIGHT_CATEGORY_OPTIONS } from "@/lib/pet-weight";
+import { toProfileLabeledChipOptions } from "@/lib/profile-option-labels";
 import {
   isParentPetPubliclyListed,
   isQuickSetupComplete,
@@ -443,6 +449,41 @@ describe("mandatory photo gate", () => {
     });
     expect(needsMandatoryPhotoGate(pending)).toBe(false);
     expect(resolvePostAuthPath(pending)).toBe("/onboarding/path");
+  });
+
+  it("localizes Quick Setup species, size, and care labels from existing dictionaries", () => {
+    const species = ["dog", "cat", "rabbit", "bird", "other"] as const;
+    const speciesOptions = (locale: "en" | "et") =>
+      toProfileLabeledChipOptions(
+        species.map((value) => ({
+          value,
+          label: PET_TYPE_OPTIONS.find((option) => option.value === value)?.label ?? value,
+        })),
+        locale,
+      );
+    expect(speciesOptions("en").map((option) => option.label)).toEqual(["Dog", "Cat", "Rabbit", "Bird", "Other"]);
+    expect(speciesOptions("et").map((option) => option.label)).toEqual(["Koer", "Kass", "Jänes", "Lind", "Muu"]);
+    expect(toProfileLabeledChipOptions(PET_WEIGHT_CATEGORY_OPTIONS, "en").map((option) => option.label)).toEqual([
+      "Tiny / Under 5 kg",
+      "Small–Medium / 5–10 kg",
+      "Medium–Large / 10–15 kg",
+      "Large / Over 15 kg",
+    ]);
+    expect(toProfileLabeledChipOptions(PET_WEIGHT_CATEGORY_OPTIONS, "et").find((option) => option.value === "under_5_kg")?.label).toBe(
+      "Väike / alla 5 kg",
+    );
+    expect(localizeCareTypeLabel("Walks only", "en", en.bookings.careTypes)).toBe("Walks");
+    expect(localizeCareTypeLabel("Daycare", "en", en.bookings.careTypes)).toBe("Daycare");
+    expect(localizeCareTypeLabel("Walks only", "et", et.bookings.careTypes)).toBe("Jalutuskäigud");
+    expect(localizeCareTypeLabel("Daycare", "et", et.bookings.careTypes)).toBe("Päevahoid");
+    expect(localizeCareTypeLabel("Home visits", "et", et.bookings.careTypes)).toBe("Kodukülastused");
+    const quick = readFileSync(join(process.cwd(), "src/components/onboarding/QuickSetupContent.tsx"), "utf8");
+    expect(quick).toContain("toProfileLabeledChipOptions");
+    expect(quick).toContain("localizeCareTypeLabel");
+    expect(quick).toContain("options={speciesOptions}");
+    expect(quick).toContain("options={sizeSelectOptions}");
+    expect(quick).toContain("labels={careLabels}");
+    expect(CANONICAL_CARE_TYPE_OPTIONS).toContain("Walks only");
   });
 
   it("does not treat a draft species placeholder as a chosen species", () => {

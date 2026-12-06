@@ -7,10 +7,11 @@ import { ProfileAvatarUpload } from "@/components/profile/ProfileAvatarUpload";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { useLanguage } from "@/context/LanguageContext";
-import { CANONICAL_CARE_TYPE_OPTIONS } from "@/lib/care-type-options";
+import { CANONICAL_CARE_TYPE_OPTIONS, localizeCareTypeLabel } from "@/lib/care-type-options";
 import { experienceLevelOptions } from "@/lib/pet-care-labels";
 import { PET_TYPE_OPTIONS } from "@/lib/pet-type-options";
-import { sizeOptions } from "@/lib/legacy/search-filters";
+import { PET_WEIGHT_CATEGORY_OPTIONS } from "@/lib/pet-weight";
+import { toProfileLabeledChipOptions } from "@/lib/profile-option-labels";
 import type { ProfileCompleteness } from "@/lib/profile-completeness";
 import type { ProfileRow } from "@/lib/profile-utils";
 import type { EssentialPetFields } from "@/lib/simplified-onboarding";
@@ -88,10 +89,25 @@ const privatePet: EssentialPetFields[] = [
   },
 ];
 
+const QUICK_SPECIES = ["dog", "cat", "rabbit", "bird", "other"] as const;
+
 export function OnboardingFixturePreview() {
   const { t, locale, setLocale } = useLanguage();
   const path = t.onboarding.path;
   const quick = t.onboarding.quick;
+  const speciesOptions = toProfileLabeledChipOptions(
+    QUICK_SPECIES.map((value) => ({
+      value,
+      label: PET_TYPE_OPTIONS.find((option) => option.value === value)?.label ?? value,
+    })),
+    locale,
+  );
+  const sizeSelectOptions = toProfileLabeledChipOptions(PET_WEIGHT_CATEGORY_OPTIONS, locale);
+  const petTypeOptions = toProfileLabeledChipOptions(PET_TYPE_OPTIONS, locale);
+  const careOptions = CANONICAL_CARE_TYPE_OPTIONS.map((value) => ({
+    value,
+    label: localizeCareTypeLabel(value, locale, t.bookings.careTypes) ?? value,
+  }));
   const home = t.dashboardHome;
   const fields = t.profileCompleteness;
   const completeStrength: ProfileCompleteness = {
@@ -215,13 +231,13 @@ export function OnboardingFixturePreview() {
         <ScreenOne copy={quick} name="Ada" />
       </FixtureScreen>
       <FixtureScreen id="parent-2" kicker="Pet Parent" title={quick.screen2Title} note={quick.notVisible}>
-        <ParentScreenTwo copy={quick} />
+        <ParentScreenTwo copy={quick} speciesOptions={speciesOptions} sizeOptions={sizeSelectOptions} careOptions={careOptions} />
       </FixtureScreen>
       <FixtureScreen id="friend-1" kicker="Pet Friend" title={quick.screen1Title} note={quick.notVisible}>
         <ScreenOne copy={quick} name="Ada" />
       </FixtureScreen>
       <FixtureScreen id="friend-2" kicker="Pet Friend" title={quick.friendScreen2Title} note={quick.notVisible}>
-        <FriendScreenTwo copy={quick} />
+        <FriendScreenTwo copy={quick} petTypeOptions={petTypeOptions} careOptions={careOptions} />
       </FixtureScreen>
 
       <section id="dashboard-before" className="mx-auto w-full max-w-3xl px-4 py-8">
@@ -310,6 +326,9 @@ function ScreenOne({
 
 function ParentScreenTwo({
   copy,
+  speciesOptions,
+  sizeOptions,
+  careOptions,
 }: {
   copy: {
     species: string;
@@ -318,18 +337,29 @@ function ParentScreenTwo({
     care: string;
     ages: { young: string; adult: string; senior: string };
   };
+  speciesOptions: { value: string; label: string }[];
+  sizeOptions: { value: string; label: string }[];
+  careOptions: { value: string; label: string }[];
 }) {
   return (
     <div className="mt-6 space-y-5 rounded-2xl border border-foreground/10 bg-white p-4">
-      <FakeSelect label={copy.species} value="dog" options={["dog", "cat", "rabbit", "bird", "other"]} />
+      <FakeSelect
+        label={copy.species}
+        value={speciesOptions.find((option) => option.value === "dog")?.label ?? "Dog"}
+        options={speciesOptions.map((option) => option.label)}
+      />
       <FakeSelect label={copy.age} value={copy.ages.adult} options={[copy.ages.young, copy.ages.adult, copy.ages.senior]} />
-      <FakeSelect label={copy.size} value="under 5 kg" options={sizeOptions.map((value) => value.replaceAll("_", " "))} />
+      <FakeSelect
+        label={copy.size}
+        value={sizeOptions.find((option) => option.value === "under_5_kg")?.label ?? "Tiny / Under 5 kg"}
+        options={sizeOptions.map((option) => option.label)}
+      />
       <fieldset>
         <legend className="text-sm font-medium">{copy.care}</legend>
         <div className="mt-2 flex flex-wrap gap-2">
-          {CANONICAL_CARE_TYPE_OPTIONS.map((value) => (
-            <span key={value} className={`rounded-full border px-3 py-1 text-sm ${value === "Daycare" ? "border-brand-teal bg-brand-teal text-white" : "border-foreground/15"}`}>
-              {value}
+          {careOptions.map((option) => (
+            <span key={option.value} className={`rounded-full border px-3 py-1 text-sm ${option.value === "Daycare" ? "border-brand-teal bg-brand-teal text-white" : "border-foreground/15"}`}>
+              {option.label}
             </span>
           ))}
         </div>
@@ -340,15 +370,19 @@ function ParentScreenTwo({
 
 function FriendScreenTwo({
   copy,
+  petTypeOptions,
+  careOptions,
 }: {
   copy: { petTypes: string; services: string; experience: string };
+  petTypeOptions: { value: string; label: string }[];
+  careOptions: { value: string; label: string }[];
 }) {
   return (
     <div className="mt-6 space-y-5 rounded-2xl border border-foreground/10 bg-white p-4">
       <fieldset>
         <legend className="text-sm font-medium">{copy.petTypes}</legend>
         <div className="mt-2 flex flex-wrap gap-2">
-          {PET_TYPE_OPTIONS.map((option) => (
+          {petTypeOptions.map((option) => (
             <span key={option.value} className={`rounded-full border px-3 py-1 text-sm ${option.value === "dog" ? "border-brand-teal bg-brand-teal text-white" : "border-foreground/15"}`}>
               {option.label}
             </span>
@@ -358,9 +392,9 @@ function FriendScreenTwo({
       <fieldset>
         <legend className="text-sm font-medium">{copy.services}</legend>
         <div className="mt-2 flex flex-wrap gap-2">
-          {CANONICAL_CARE_TYPE_OPTIONS.map((value) => (
-            <span key={value} className={`rounded-full border px-3 py-1 text-sm ${value === "Daycare" ? "border-brand-teal bg-brand-teal text-white" : "border-foreground/15"}`}>
-              {value}
+          {careOptions.map((option) => (
+            <span key={option.value} className={`rounded-full border px-3 py-1 text-sm ${option.value === "Daycare" ? "border-brand-teal bg-brand-teal text-white" : "border-foreground/15"}`}>
+              {option.label}
             </span>
           ))}
         </div>

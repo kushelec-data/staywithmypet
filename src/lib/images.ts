@@ -127,8 +127,8 @@ export const IMAGES = {
     secureMessaging: "/images/trust/secure-messaging.jpg",
   },
   onboarding: {
-    /** Primary role-selection panel; add file at public/images/onboarding-pet-care.jpg */
-    petCare: "/images/onboarding-pet-care.jpg",
+    /** Role-selection panel. Reuses the existing pet-parents illustration. */
+    petCare: "/images/how-it-works/pet-parents-section.jpg",
     petCareFallback: "/images/how-it-works/pet-parents-section.jpg",
     petCareFallbackAlt: "/images/trust/real-homes-care.jpg",
   },
