@@ -796,6 +796,13 @@ export const et = {
     essentialSetupPetsLink: "Lemmikud",
     essentialSetupVisible: "Sinu Find Care kuulutus on praegu nähtav.",
     essentialSetupHidden: "Sinu kuulutus ei ole turul nähtav.",
+    essentialSetupChecklist: "Olulise seadistuse jaoks on veel vaja",
+    essentialSetupOptional: "Valikulised profiili täiendused",
+    essentialSetupOptionalBody:
+      "Oluline seadistus on valmis. Need ülejäänud andmed ei kuulu sellesse nimekirja. Profiili tugevust arvestatakse endiselt samamoodi.",
+    essentialSetupLiving: "Elamisolukord",
+    essentialSetupVisibility: "Profiili nähtavus",
+    essentialSetupPublishPet: "Avalda lemmik",
     locationPetCare: "Aadress ja lemmiku hooldus",
     locationAvailability: "Aadress ja saadavus",
     yourLocation: "Sinu aadress",

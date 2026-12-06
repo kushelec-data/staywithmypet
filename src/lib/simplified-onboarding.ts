@@ -1,3 +1,5 @@
+import { isPetMarketplaceMinimumEligible } from "@/lib/profile-marketplace-eligibility";
+import type { ProfileRequiredFieldId } from "@/lib/profile-required-fields";
 import { avatarPublicUrlStoragePath } from "@/lib/profile-avatar";
 import {
   isPetFriendFindCareListingEligible,
@@ -99,6 +101,73 @@ export type QuickSetupFieldSnapshot = {
   petCareServices: number;
   hasPetPhoto: boolean;
 };
+
+export type EssentialPetFields = {
+  name: string;
+  species: string;
+  age: string;
+  size: string;
+  careServices: number;
+  hasPhoto: boolean;
+  isPublic?: boolean | null;
+  isActive?: boolean | null;
+};
+
+const EMPTY_PET_GAPS: ProfileRequiredFieldId[] = [
+  "pet_name",
+  "pet_species",
+  "pet_age",
+  "pet_size",
+  "pet_photo",
+  "pet_care_needs",
+];
+
+function missingPetEssentials(pet: EssentialPetFields): ProfileRequiredFieldId[] {
+  const missing: ProfileRequiredFieldId[] = [];
+  if (!pet.name.trim() || pet.name.trim() === "Pet") missing.push("pet_name");
+  if (!pet.species.trim()) missing.push("pet_species");
+  if (!pet.age.trim()) missing.push("pet_age");
+  if (!pet.size.trim()) missing.push("pet_size");
+  if (!pet.hasPhoto) missing.push("pet_photo");
+  if (pet.careServices < 1) missing.push("pet_care_needs");
+  return missing;
+}
+
+/** Essential Setup gaps from saved fields. Profile Strength is not an input. */
+export function missingEssentialFields(
+  mode: ProfileActiveMode,
+  fields: QuickSetupFieldSnapshot & { pets?: EssentialPetFields[] },
+): ProfileRequiredFieldId[] {
+  const missing: ProfileRequiredFieldId[] = [];
+  if (!fields.displayName.trim()) missing.push("display_name");
+  if (!fields.hasPhoto) missing.push("profile_photo");
+  if (!fields.hasLocation) missing.push("location");
+  if (mode === "pet_friend") {
+    if (fields.petTypes < 1) missing.push("pet_types");
+    if (fields.careServices < 1) missing.push("care_services");
+    if (!fields.hasExperience) missing.push("experience");
+    return missing;
+  }
+  const pets = fields.pets ?? [];
+  if (pets.length === 0) return [...missing, ...EMPTY_PET_GAPS];
+  const gaps = pets.map(missingPetEssentials);
+  if (gaps.some((items) => items.length === 0)) return missing;
+  const best = gaps.reduce((chosen, items) => (items.length < chosen.length ? items : chosen));
+  return [...missing, ...best];
+}
+
+export function isParentPetPubliclyListed(
+  ownerIsPublic: boolean | null | undefined,
+  pet: EssentialPetFields,
+): boolean {
+  if (!ownerIsPublic) return false;
+  return isPetMarketplaceMinimumEligible({
+    name: pet.name,
+    species: pet.species,
+    is_public: pet.isPublic,
+    is_active: pet.isActive,
+  });
+}
 
 export function isQuickSetupComplete(
   mode: ProfileActiveMode,

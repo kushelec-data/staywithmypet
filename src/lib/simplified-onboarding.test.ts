@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DASHBOARD_PATH, PROFILE_SETUP_PATH, resolvePostAuthPath, resolvePostLoginPath } from "@/lib/auth-routing";
 import { isPetFriendFindCareListingEligible } from "@/lib/profile-required-fields";
 import {
+  isParentPetPubliclyListed,
   isQuickSetupComplete,
   isSimplifiedOnboardingEnabled,
   isStoredProfilePhoto,
+  missingEssentialFields,
   needsOnboardingChoice,
   withOnboardingProgress,
   wouldNewlyListPetFriend,
@@ -87,6 +89,59 @@ describe("simplified onboarding routing", () => {
       display_name: "New Parent",
     });
     expect(resolvePostAuthPath(exploring)).toBe(PROFILE_SETUP_PATH);
+  });
+});
+
+describe("essential setup fields", () => {
+  const screen1 = {
+    displayName: "Ada",
+    hasPhoto: true,
+    hasLocation: true,
+    petTypes: 1,
+    careServices: 1,
+    hasExperience: true,
+    petName: "",
+    petSpecies: "",
+    petAge: "",
+    petSize: "",
+    petCareServices: 0,
+    hasPetPhoto: false,
+  };
+
+  it("treats a friend with the essential fields as complete below full profile strength", () => {
+    expect(missingEssentialFields("pet_friend", screen1)).toEqual([]);
+  });
+
+  it("lists only the missing essential friend fields", () => {
+    expect(
+      missingEssentialFields("pet_friend", { ...screen1, hasPhoto: false, hasExperience: false }),
+    ).toEqual(["profile_photo", "experience"]);
+  });
+
+  it("accepts any saved pet that already has the essential pet fields", () => {
+    expect(
+      missingEssentialFields("pet_parent", {
+        ...screen1,
+        pets: [
+          { name: "Lumi", species: "dog", age: "adult", size: "under_5_kg", careServices: 1, hasPhoto: true },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not treat a private pet name and species as a public listing", () => {
+    expect(
+      isParentPetPubliclyListed(true, {
+        name: "Lumi",
+        species: "dog",
+        age: "adult",
+        size: "under_5_kg",
+        careServices: 1,
+        hasPhoto: true,
+        isPublic: false,
+        isActive: true,
+      }),
+    ).toBe(false);
   });
 });
 

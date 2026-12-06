@@ -794,6 +794,13 @@ export const en = {
     essentialSetupPetsLink: "Pets",
     essentialSetupVisible: "Your Find Care listing is currently visible.",
     essentialSetupHidden: "Your listing is not visible in the marketplace.",
+    essentialSetupChecklist: "Still needed for Essential Setup",
+    essentialSetupOptional: "Optional profile improvements",
+    essentialSetupOptionalBody:
+      "Essential Setup is complete. These remaining details are separate from that checklist. Profile Strength is still calculated the same way.",
+    essentialSetupLiving: "Living situation",
+    essentialSetupVisibility: "Profile visibility",
+    essentialSetupPublishPet: "Publish a pet",
     locationPetCare: "Address & pet care",
     locationAvailability: "Address & availability",
     yourLocation: "Your address",
