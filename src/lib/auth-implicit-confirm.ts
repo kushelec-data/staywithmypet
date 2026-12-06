@@ -65,6 +65,37 @@ export function confirmExchangeErrorPath(
 }
 
 /**
+ * Fragment from the full URL, including the leading "#".
+ * Prefer the href slice: `location.hash` can be empty while the fragment is
+ * still on `href`, and the slice keeps the original encoding for the next navigation.
+ */
+export function fragmentFromHref(href: string, hashProperty = ""): string {
+  const marker = href.indexOf("#");
+  const fromHref = marker >= 0 ? href.slice(marker) : "";
+  if (fromHref.length > 1) return fromHref;
+  if (hashProperty.length > 1) return hashProperty.startsWith("#") ? hashProperty : `#${hashProperty}`;
+  return "";
+}
+
+/** Where the confirm bootstrap should send the browser. Token values stay in the fragment only. */
+export function implicitConfirmRedirectHref(href: string, hashProperty = ""): string {
+  const absolute = href.includes("://") ? href : `http://localhost${href.startsWith("/") ? href : `/${href}`}`;
+  const url = new URL(absolute);
+  const fragment = fragmentFromHref(href, hashProperty);
+  const raw = fragment.startsWith("#") ? fragment.slice(1) : fragment;
+  const hashParams = new URLSearchParams(raw);
+  const type = hashParams.get("type") || url.searchParams.get("type");
+  const target = implicitConfirmClientTarget({
+    type,
+    next: url.searchParams.get("next"),
+    hasAccessToken: Boolean(hashParams.get("access_token")),
+    hasRefreshToken: Boolean(hashParams.get("refresh_token")),
+  });
+  if (target.keepHash && fragment.length > 1) return `${target.path}${fragment}`;
+  return target.path;
+}
+
+/**
  * Same-document bootstrap. The fragment is still on this URL because the
  * response is not an HTTP redirect. The script never writes token values.
  */
@@ -80,21 +111,25 @@ export function implicitConfirmBootstrapHtml(): string {
 <p>Please wait…</p>
 <script>
 (function () {
-  var hashParams = new URLSearchParams(String(location.hash || "").replace(/^#/, ""));
-  var type = hashParams.get("type");
+  var href = String(location.href || "");
+  var fromHref = href.indexOf("#") >= 0 ? href.slice(href.indexOf("#")) : "";
+  var hash = fromHref.length > 1 ? fromHref : String(location.hash || "");
+  var raw = hash.charAt(0) === "#" ? hash.slice(1) : hash;
+  var hashParams = new URLSearchParams(raw);
+  var type = hashParams.get("type") || new URLSearchParams(location.search).get("type");
   var hasTokens = Boolean(hashParams.get("access_token") && hashParams.get("refresh_token"));
   var next = new URLSearchParams(location.search).get("next") || "";
   var signupType = type === "signup" || type === "email" || type === "invite" || type === "magiclink";
   var resetNext = next === "/reset-password" || next.indexOf("/reset-password?") === 0;
   var recovery = type === "recovery" || (resetNext && !signupType);
   if (hasTokens && recovery) {
-    location.replace("/reset-password" + location.hash);
+    location.replace("/reset-password" + hash);
     return;
   }
   if (hasTokens) {
     var safeNext = next.charAt(0) === "/" && next.charAt(1) !== "/" && !resetNext ? next : "";
     var query = safeNext ? "?next=" + encodeURIComponent(safeNext) : "";
-    location.replace("/auth/session" + query + location.hash);
+    location.replace("/auth/session" + query + hash);
     return;
   }
   if (recovery) {

@@ -2,7 +2,7 @@
 
 import { STATUS_ALERT_ERROR_CLASS, STATUS_ALERT_WARNING_CLASS } from "@/lib/status-colors";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { PasswordInput } from "@/components/ui/PasswordInput";
@@ -39,9 +39,7 @@ function RecoveryDebugPanel({ snapshot }: { snapshot: NonNullable<ReturnType<typ
 export function ResetPasswordForm() {
   const { t } = useLanguage();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const supabase = useMemo(() => createClient(), []);
-  const handledRef = useRef(false);
   const [initializing, setInitializing] = useState(true);
   const [loading, setLoading] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
@@ -67,9 +65,11 @@ export function ResetPasswordForm() {
   const notReadyMessage = t.auth.resetPasswordPage.notReady;
   const showRecoveryDebug = isRecoveryDebugEnabled();
 
+  const notReadyRef = useRef(notReadyMessage);
+  notReadyRef.current = notReadyMessage;
+
   useEffect(() => {
-    if (handledRef.current) return;
-    let cancelled = false;
+    let mounted = true;
 
     async function init() {
       setError(null);
@@ -79,43 +79,39 @@ export function ResetPasswordForm() {
         setDebugSnapshot(captureRecoveryUrlDebug());
       }
 
-      const hashParams =
-        typeof window !== "undefined" ? parseAuthHash(window.location.hash) : {};
+      const href = window.location.href;
+      const hash =
+        href.indexOf("#") >= 0 ? href.slice(href.indexOf("#")) : window.location.hash;
+      const hashParams = parseAuthHash(hash);
       const accessToken = hashParams.access_token;
       const refreshToken = hashParams.refresh_token;
       const hashType = hashParams.type ?? null;
+      const params = new URLSearchParams(window.location.search);
 
-      if (
-        accessToken &&
-        refreshToken &&
-        hashType !== "recovery" &&
-        typeof window !== "undefined"
-      ) {
-        handledRef.current = true;
-        const next = searchParams.get("next");
+      if (accessToken && refreshToken && hashType !== "recovery") {
+        const next = params.get("next");
         const safeNext =
           next && next.startsWith("/") && !next.startsWith("//")
             ? `?next=${encodeURIComponent(next)}`
             : "";
-        window.location.replace(`/auth/session${safeNext}${window.location.hash}`);
+        window.location.replace(`/auth/session${safeNext}${hash}`);
         return;
       }
 
-      const recoveryError = searchParams.get("recovery_error");
+      const recoveryError = params.get("recovery_error");
       if (recoveryError && !(accessToken && refreshToken)) {
-        if (cancelled) return;
+        if (!mounted) return;
         setSessionReady(false);
         setError(decodeURIComponent(recoveryError));
         setInitializing(false);
         return;
       }
 
-      const code = searchParams.get("code");
-      const tokenHash = searchParams.get("token_hash");
-      const type = searchParams.get("type");
+      const code = params.get("code");
+      const tokenHash = params.get("token_hash");
+      const type = params.get("type");
 
-      if (code || (tokenHash && type)) {
-        handledRef.current = true;
+      if (!accessToken && (code || (tokenHash && type))) {
         const confirmPath = buildAuthConfirmPath({
           code,
           token_hash: tokenHash,
@@ -129,12 +125,11 @@ export function ResetPasswordForm() {
             type,
           });
         }
-        window.location.replace(confirmPath);
+        window.location.replace(`${confirmPath}${hash}`);
         return;
       }
 
       if (accessToken && refreshToken) {
-        handledRef.current = true;
         const { error: setSessionError } = await supabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken,
@@ -153,12 +148,12 @@ export function ResetPasswordForm() {
           });
         }
 
+        if (!mounted) return;
         window.history.replaceState(null, "", PASSWORD_RESET_PATH);
 
         if (setSessionError) {
-          if (cancelled) return;
           setSessionReady(false);
-          setError(setSessionError.message || notReadyMessage);
+          setError(setSessionError.message || notReadyRef.current);
           setInitializing(false);
           return;
         }
@@ -171,18 +166,19 @@ export function ResetPasswordForm() {
       let active = session;
       if (!active) {
         await new Promise((r) => setTimeout(r, 350));
+        if (!mounted) return;
         const second = await supabase.auth.getSession();
         active = second.data.session;
       }
 
-      if (cancelled) return;
+      if (!mounted) return;
 
       if (active) {
         setSessionReady(true);
         setError(null);
       } else {
         setSessionReady(false);
-        setError(notReadyMessage);
+        setError(notReadyRef.current);
       }
       setInitializing(false);
     }
@@ -190,9 +186,9 @@ export function ResetPasswordForm() {
     void init();
 
     return () => {
-      cancelled = true;
+      mounted = false;
     };
-  }, [searchParams, supabase, notReadyMessage, showRecoveryDebug]);
+  }, [supabase, showRecoveryDebug]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

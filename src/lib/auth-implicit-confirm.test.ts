@@ -1,13 +1,35 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
   confirmExchangeErrorPath,
   implicitConfirmBootstrapHtml,
   implicitConfirmClientTarget,
+  implicitConfirmRedirectHref,
   MISSING_RECOVERY_TOKEN_MESSAGE,
 } from "@/lib/auth-implicit-confirm";
 import { redactAuthDebugHref } from "@/lib/auth-recovery-dev";
+
+const RECOVERY_FRAGMENT = "#access_token=access-token&refresh_token=refresh-token&type=recovery";
+
+function runConfirmBootstrap(href: string, hashProperty = ""): string {
+  const html = implicitConfirmBootstrapHtml();
+  const script = html.match(/<script>([\s\S]*)<\/script>/)?.[1];
+  if (!script) throw new Error("confirm bootstrap script missing");
+  const url = new URL(href);
+  let landed = "";
+  const location = {
+    href,
+    hash: hashProperty,
+    search: url.search,
+    replace(next: string) {
+      landed = next;
+    },
+  };
+  vm.runInNewContext(script, { location, URLSearchParams, encodeURIComponent });
+  return landed;
+}
 
 function readSource(relativePath: string): string {
   return readFileSync(join(process.cwd(), relativePath), "utf8");
@@ -73,6 +95,26 @@ describe("implicit email confirmation", () => {
     const resetForm = readSource("src/components/auth/ResetPasswordForm.tsx");
     expect(resetForm).toContain('hashType !== "recovery"');
     expect(resetForm).toContain("/auth/session");
+    expect(resetForm).toContain("window.location.href");
+    expect(resetForm).not.toContain("if (cancelled) return");
+  });
+
+  it("keeps a recovery fragment on the reset page instead of showing a missing token", () => {
+    const href = `http://localhost:3000/auth/confirm?next=%2Freset-password${RECOVERY_FRAGMENT}`;
+    const landed = runConfirmBootstrap(href, RECOVERY_FRAGMENT);
+    expect(landed).toBe(`/reset-password${RECOVERY_FRAGMENT}`);
+    expect(landed).not.toContain(MISSING_RECOVERY_TOKEN_MESSAGE);
+    expect(implicitConfirmRedirectHref(href, RECOVERY_FRAGMENT)).toBe(
+      `/reset-password${RECOVERY_FRAGMENT}`,
+    );
+  });
+
+  it("does not drop a recovery fragment when location.hash is empty", () => {
+    const href = `http://localhost:3000/auth/confirm?next=%2Freset-password${RECOVERY_FRAGMENT}`;
+    const landed = runConfirmBootstrap(href, "");
+    expect(landed.startsWith("/reset-password#")).toBe(true);
+    expect(landed).toContain("type=recovery");
+    expect(landed).not.toContain("recovery_error");
   });
 });
 

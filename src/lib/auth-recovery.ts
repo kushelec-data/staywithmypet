@@ -2,7 +2,20 @@
 export function parseAuthHash(hash: string): Record<string, string> {
   if (!hash || hash === "#") return {};
   const stripped = hash.startsWith("#") ? hash.slice(1) : hash;
-  return Object.fromEntries(new URLSearchParams(stripped));
+  const params: Record<string, string> = {};
+  for (const part of stripped.split("&")) {
+    if (!part) continue;
+    const eq = part.indexOf("=");
+    const rawKey = eq === -1 ? part : part.slice(0, eq);
+    const rawValue = eq === -1 ? "" : part.slice(eq + 1);
+    try {
+      // Fragments are not form bodies: "+" is a literal plus, not a space.
+      params[decodeURIComponent(rawKey)] = decodeURIComponent(rawValue);
+    } catch {
+      params[rawKey] = rawValue;
+    }
+  }
+  return params;
 }
 
 export function buildAuthConfirmPath(params: {
