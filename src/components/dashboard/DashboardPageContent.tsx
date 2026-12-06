@@ -37,6 +37,7 @@ import {
 } from "@/lib/profile-summaries";
 import { ProfileSummaryCard } from "@/components/profile/summary/ProfileSummaryCard";
 import { resolveActiveMode } from "@/lib/profile-mode";
+import { isSimplifiedOnboardingEnabled } from "@/lib/simplified-onboarding";
 import { activeModeToMembershipRole } from "@/lib/membership";
 import { isWelcomeOfferEligibleForRole } from "@/lib/profile-utils";
 import { welcomeOfferDisplayModeForUser } from "@/lib/new-member-promotion";
@@ -315,7 +316,7 @@ export function DashboardPageContent() {
           </section>
         ) : null}
 
-        {showParentNoPetsBanner || showFriendSetupBanner ? (
+        {!isSimplifiedOnboardingEnabled() && (showParentNoPetsBanner || showFriendSetupBanner) ? (
           <section aria-label="Setup reminders" className="space-y-3">
             {showParentNoPetsBanner ? (
               <div className={`${DASHBOARD_CALLOUT_CLASS} p-4 sm:p-5`}>

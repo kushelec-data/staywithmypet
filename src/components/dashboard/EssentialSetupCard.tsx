@@ -16,6 +16,7 @@ import {
   needsOnboardingChoice,
   ONBOARDING_PATH,
   onboardingModeForProfile,
+  petSpeciesForEssentials,
   QUICK_SETUP_PATH,
   type EssentialPetFields,
 } from "@/lib/simplified-onboarding";
@@ -86,7 +87,7 @@ export function EssentialSetupCard({
         species?: string;
         age_label?: string;
         size_label?: string;
-        details?: { care_types?: unknown } | null;
+        details?: { care_types?: unknown; onboarding_species_pending?: unknown } | null;
         is_public?: boolean | null;
         is_active?: boolean | null;
       }>;
@@ -101,7 +102,7 @@ export function EssentialSetupCard({
           }
           return {
             name: typeof row.name === "string" ? row.name : "",
-            species: typeof row.species === "string" ? row.species : "",
+            species: petSpeciesForEssentials(typeof row.species === "string" ? row.species : "", row.details),
             age: typeof row.age_label === "string" ? row.age_label : "",
             size: typeof row.size_label === "string" ? row.size_label : "",
             careServices: careCount,
@@ -155,6 +156,7 @@ export function EssentialSetupCard({
     <section aria-label={copy.essentialSetupTitle} className="rounded-2xl border border-foreground/10 p-4 sm:p-5">
       <h2 className="text-base font-semibold">{copy.essentialSetupTitle}</h2>
       <p className="mt-1 text-sm text-foreground/80">{essentialDone ? copy.essentialSetupOptionalBody : copy.essentialSetupBody}</p>
+      <p className="mt-2 text-sm text-foreground/80">{copy.essentialSetupSeparate}</p>
       <p className="mt-2 text-sm font-medium">{visible ? copy.essentialSetupVisible : copy.essentialSetupHidden}</p>
       {!essentialDone ? (
         <>

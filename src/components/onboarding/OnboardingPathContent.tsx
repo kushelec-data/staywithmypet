@@ -7,8 +7,18 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useProfile } from "@/context/ProfileContext";
 import { DASHBOARD_PATH, ROLE_ONBOARDING_PATH } from "@/lib/auth-routing";
 import { STATUS_ALERT_ERROR_CLASS } from "@/lib/status-colors";
-import { isSimplifiedOnboardingEnabled, QUICK_SETUP_PATH } from "@/lib/simplified-onboarding";
-import { saveOnboardingChoice } from "@/lib/simplified-onboarding-save";
+import {
+  isSimplifiedOnboardingEnabled,
+  needsMandatoryPhotoGate,
+  PHOTOS_ONBOARDING_PATH,
+  QUICK_SETUP_PATH,
+  readSimplifiedOnboarding,
+} from "@/lib/simplified-onboarding";
+import {
+  assertMandatoryPhotosStored,
+  MandatoryPhotoGateError,
+  saveOnboardingChoice,
+} from "@/lib/simplified-onboarding-save";
 import { needsRoleOnboarding } from "@/lib/profile-utils";
 import { createClient } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -36,8 +46,25 @@ export function OnboardingPathContent() {
     }
     if (!profile || needsRoleOnboarding(profile)) {
       router.replace(ROLE_ONBOARDING_PATH);
+      return;
+    }
+    if (needsMandatoryPhotoGate(profile)) {
+      router.replace(PHOTOS_ONBOARDING_PATH);
     }
   }, [authLoading, profileLoading, user, profile, router]);
+
+  useEffect(() => {
+    if (!profile || !isSimplifiedOnboardingEnabled()) return;
+    if (readSimplifiedOnboarding(profile.details).photoGate !== true) return;
+    if (needsMandatoryPhotoGate(profile)) return;
+    let cancelled = false;
+    void assertMandatoryPhotosStored(supabase, profile).catch(() => {
+      if (!cancelled) router.replace(PHOTOS_ONBOARDING_PATH);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, router, supabase]);
 
   async function choose(choice: "explore" | "quick") {
     if (!profile || pending) return;
@@ -48,12 +75,25 @@ export function OnboardingPathContent() {
       setProfileRow(saved);
       router.push(choice === "quick" ? QUICK_SETUP_PATH : DASHBOARD_PATH);
     } catch (err) {
-      setError(err instanceof Error ? err.message : copy.title);
+      setError(
+        err instanceof MandatoryPhotoGateError
+          ? t.onboarding.photos.photoRequired
+          : err instanceof Error
+            ? err.message
+            : copy.title,
+      );
+      if (err instanceof MandatoryPhotoGateError) router.replace(PHOTOS_ONBOARDING_PATH);
       setPending(null);
     }
   }
 
-  if (authLoading || profileLoading || !profile || needsRoleOnboarding(profile)) {
+  if (
+    authLoading ||
+    profileLoading ||
+    !profile ||
+    needsRoleOnboarding(profile) ||
+    needsMandatoryPhotoGate(profile)
+  ) {
     return null;
   }
 

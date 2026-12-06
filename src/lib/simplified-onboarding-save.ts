@@ -4,10 +4,17 @@ import { fetchUserProfile } from "@/lib/profile-load";
 import type { ProfileActiveMode } from "@/lib/profile-mode";
 import { parseProfileDetails, resolvedPetCarePreferences } from "@/lib/profile-details";
 import type { ProfileRow } from "@/lib/profile-utils";
+import { fetchPetPhotosForOwner } from "@/lib/pet-photos";
 import {
   friendListingInput,
+  isStoredPetPhotoUrl,
+  isStoredProfilePhoto,
+  isUsablePetName,
   mergeDetailsRecord,
+  ONBOARDING_DRAFT_SPECIES,
   onboardingModeForProfile,
+  readSimplifiedOnboarding,
+  roleProgress,
   withOnboardingProgress,
   wouldNewlyListPetFriend,
   type OnboardingChoice,
@@ -18,6 +25,13 @@ export class QuickSetupListingGuardError extends Error {
   constructor() {
     super("LISTING_GUARD");
     this.name = "QuickSetupListingGuardError";
+  }
+}
+
+export class MandatoryPhotoGateError extends Error {
+  constructor() {
+    super("PHOTO_GATE");
+    this.name = "MandatoryPhotoGateError";
   }
 }
 
@@ -66,8 +80,40 @@ export async function markOnboardingChoicePending(
   mode: ProfileActiveMode,
 ): Promise<ProfileRow> {
   const details = await loadDetails(supabase, userId);
-  const next = withOnboardingProgress(details, mode, {}, { pendingChoice: true });
+  const withProgress = withOnboardingProgress(details, mode, {}, { pendingChoice: true });
+  const state = readSimplifiedOnboarding(withProgress);
+  const next = mergeDetailsRecord(withProgress, {
+    simplified_onboarding: { ...state, photoGate: true },
+  });
   return writeDetails(supabase, userId, next);
+}
+
+/** Stored profile photo, and for pet parents a private named pet with a stored photo. */
+export async function assertMandatoryPhotosStored(
+  supabase: SupabaseClient,
+  profile: ProfileRow,
+): Promise<void> {
+  if (!isStoredProfilePhoto(profile.id, profile.avatar_url)) {
+    throw new MandatoryPhotoGateError();
+  }
+  if (onboardingModeForProfile(profile) !== "pet_parent") return;
+  const petId = roleProgress(profile).petId;
+  if (!petId) throw new MandatoryPhotoGateError();
+  const { data, error } = await supabase
+    .from("pets")
+    .select("name, is_public")
+    .eq("id", petId)
+    .eq("owner_id", profile.id)
+    .maybeSingle();
+  if (error) throw error;
+  const name = typeof data?.name === "string" ? data.name : "";
+  if (!data || data.is_public !== false || !isUsablePetName(name)) {
+    throw new MandatoryPhotoGateError();
+  }
+  const photos = await fetchPetPhotosForOwner(supabase, profile.id, petId);
+  if (!photos.some((photo) => isStoredPetPhotoUrl(photo.public_url))) {
+    throw new MandatoryPhotoGateError();
+  }
 }
 
 export async function saveOnboardingChoice(
@@ -75,6 +121,9 @@ export async function saveOnboardingChoice(
   profile: ProfileRow,
   choice: OnboardingChoice,
 ): Promise<ProfileRow> {
+  if (readSimplifiedOnboarding(profile.details).photoGate === true) {
+    await assertMandatoryPhotosStored(supabase, profile);
+  }
   const mode = onboardingModeForProfile(profile);
   const details = await loadDetails(supabase, profile.id);
   const next = withOnboardingProgress(
@@ -179,6 +228,7 @@ export async function saveQuickSetupPetDraft(
   const details = mergeDetailsRecord(existingDetails, {
     care_types: input.careServices,
     care_type: input.careServices,
+    onboarding_species_pending: false,
   });
   const fields = {
     name: input.name.trim(),
@@ -206,6 +256,64 @@ export async function saveQuickSetupPetDraft(
     petId,
   });
   return { profile: saved, petId };
+}
+
+export async function saveMandatoryPetDraft(
+  supabase: SupabaseClient,
+  profile: ProfileRow,
+  input: { petId?: string | null; name: string },
+): Promise<{ profile: ProfileRow; petId: string }> {
+  let petId = input.petId ?? roleProgress(profile).petId ?? null;
+  if (petId) {
+    const { data } = await supabase
+      .from("pets")
+      .select("id, is_public")
+      .eq("id", petId)
+      .eq("owner_id", profile.id)
+      .maybeSingle();
+    if (!data || data.is_public !== false) {
+      petId = null;
+    }
+  }
+  const name = input.name.trim();
+  if (!petId) {
+    const inserted = await supabase
+      .from("pets")
+      .insert({
+        name,
+        species: ONBOARDING_DRAFT_SPECIES,
+        owner_id: profile.id,
+        is_public: false,
+        is_active: true,
+        details: { onboarding_species_pending: true },
+      })
+      .select("id")
+      .single();
+    if (inserted.error) throw inserted.error;
+    petId = inserted.data.id as string;
+  } else {
+    const updated = await supabase.from("pets").update({ name }).eq("id", petId).eq("owner_id", profile.id);
+    if (updated.error) throw updated.error;
+  }
+  const saved = await saveQuickSetupProgress(supabase, profile, { petId, photosReady: false });
+  return { profile: saved, petId };
+}
+
+export async function markMandatoryPhotosReady(
+  supabase: SupabaseClient,
+  profile: ProfileRow,
+): Promise<ProfileRow> {
+  await assertMandatoryPhotosStored(supabase, profile);
+  const mode = onboardingModeForProfile(profile);
+  const details = await loadDetails(supabase, profile.id);
+  const petId = roleProgress(profile, mode).petId ?? null;
+  const next = withOnboardingProgress(
+    details,
+    mode,
+    { photosReady: true, ...(petId ? { petId } : {}) },
+    { pendingChoice: true },
+  );
+  return writeDetails(supabase, profile.id, next);
 }
 
 export function friendQuickSetupValues(profile: ProfileRow): {

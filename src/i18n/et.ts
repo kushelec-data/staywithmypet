@@ -787,11 +787,15 @@ export const et = {
     reviewPromptTitle: "Kuidas kogemus läks?",
     reviewPromptBody: "Jäta selle broneeringu kohta arvustus.",
     essentialSetupTitle: "Oluline seadistus",
-    essentialSetupBody: "Kiirseadistus ei ole sama mis profiili tugevus. Selle lõpetamine ei avalda sinu kuulutust.",
+    essentialSetupBody:
+      "Oluline seadistus näitab ainult puuduvaid põhiasju. See ei muuda profiili tugevust ega usaldust ja turvalisust ning ei avalda kuulutust.",
+    essentialSetupSeparate:
+      "Oluline seadistus, profiili tugevus ning usaldus ja turvalisus on eraldi. Järgmine rida on kuulutuse nähtavus turul, mitte skoor.",
     essentialSetupCta: "Jätka kiirseadistust",
     essentialSetupExplore: "Valisid esmalt avastamise. Lühikese seadistuse saad teha hiljem.",
     essentialSetupListing: "Kuulutuse nähtavuseks on veel vaja",
-    essentialSetupDone: "Kiirseadistus on valmis. Profiili tugevus ja nähtavus ei muutu, kuni ülejäänud kuulutuse andmed on salvestatud.",
+    essentialSetupDone:
+      "Oluline seadistus on valmis. Profiili tugevus ning usaldus ja turvalisus jäävad oma kaartidele ning kuulutuse nähtavus ei muutu, kuni selle avaldad.",
     essentialSetupProfileLink: "Profiili andmed",
     essentialSetupPetsLink: "Lemmikud",
     essentialSetupVisible: "Sinu Find Care kuulutus on praegu nähtav.",
@@ -799,7 +803,7 @@ export const et = {
     essentialSetupChecklist: "Olulise seadistuse jaoks on veel vaja",
     essentialSetupOptional: "Valikulised profiili täiendused",
     essentialSetupOptionalBody:
-      "Oluline seadistus on valmis. Need ülejäänud andmed ei kuulu sellesse nimekirja. Profiili tugevust arvestatakse endiselt samamoodi.",
+      "Need on profiili täiendused, mitte uus liitumine. Profiili tugevust arvestatakse endiselt samamoodi.",
     essentialSetupLiving: "Elamisolukord",
     essentialSetupVisibility: "Profiili nähtavus",
     essentialSetupPublishPet: "Avalda lemmik",
@@ -2524,6 +2528,21 @@ export const et = {
         "Selle salvestamine teeks olemasoleva avaliku profiili Find Care'is nähtavaks. Kasuta kuulutuse andmete jaoks profiiliredaktorit. Midagi ei avaldatud.",
       notVisible: "Kiirseadistus ei muuda sinu kuulutust nähtavaks.",
       ages: { young: "Noor", adult: "Täiskasvanu", senior: "Eakas" },
+    },
+    photos: {
+      friendTitle: "Lisa enda foto",
+      parentTitle: "Lisa fotod",
+      friendSubtitle: "Enne sirvimist või juhtpaneeli avamist on vaja isiklikku fotot.",
+      parentSubtitle:
+        "Lisa enda foto, lemmiku foto ja lemmiku nimi. See jääb privaatseks, kuni selle hiljem avaldad.",
+      profilePhoto: "Isiklik foto",
+      petPhoto: "Lemmiklooma foto",
+      petName: "Lemmiklooma nimi",
+      photoRequired: "Jätkamiseks laadi foto üles. Kohatäide ega sisselogimispilt ei loe.",
+      petNameRequired: "Sisesta lemmiku nimi, et foto salvestuks õige lemmiku juurde.",
+      continue: "Jätka",
+      saving: "Salvestan…",
+      notVisible: "Need fotod jäävad privaatseks. Midagi ei avaldata.",
     },
   },
   termsAcceptance: {

@@ -28,7 +28,11 @@ import {
   isSimplifiedOnboardingEnabled,
   isStoredPetPhotoUrl,
   isStoredProfilePhoto,
+  isUsablePetName,
+  needsMandatoryPhotoGate,
   onboardingModeForProfile,
+  petSpeciesForEssentials,
+  PHOTOS_ONBOARDING_PATH,
   roleProgress,
 } from "@/lib/simplified-onboarding";
 import {
@@ -108,6 +112,7 @@ export function QuickSetupContent() {
     }
     if (!user) router.replace("/login");
     else if (!profile || needsRoleOnboarding(profile)) router.replace(ROLE_ONBOARDING_PATH);
+    else if (needsMandatoryPhotoGate(profile)) router.replace(PHOTOS_ONBOARDING_PATH);
   }, [authLoading, profileLoading, user, profile, router]);
 
   useEffect(() => {
@@ -134,12 +139,12 @@ export function QuickSetupContent() {
         species?: string;
         age_label?: string;
         size_label?: string;
-        details?: { care_types?: unknown } | null;
+        details?: { care_types?: unknown; onboarding_species_pending?: unknown } | null;
         is_public?: boolean | null;
       } | null;
       if (cancelled || !row || row.is_public !== false) return;
       setPetName(typeof row.name === "string" ? row.name : "");
-      setSpecies(typeof row.species === "string" ? row.species : "");
+      setSpecies(petSpeciesForEssentials(typeof row.species === "string" ? row.species : "", row.details));
       setAge(typeof row.age_label === "string" ? row.age_label : "");
       setSize(typeof row.size_label === "string" ? row.size_label : "");
       const details = row.details;
@@ -273,7 +278,16 @@ export function QuickSetupContent() {
     setHasPetPhoto(existing.some((photo) => isStoredPetPhotoUrl(photo.url)));
   }
 
-  if (authLoading || profileLoading || !profile || !user || needsRoleOnboarding(profile)) return null;
+  if (
+    authLoading ||
+    profileLoading ||
+    !profile ||
+    !user ||
+    needsRoleOnboarding(profile) ||
+    needsMandatoryPhotoGate(profile)
+  ) {
+    return null;
+  }
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
@@ -297,18 +311,20 @@ export function QuickSetupContent() {
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-          <div>
-            <p className="text-sm font-medium">{copy.photo}</p>
-            <ProfileAvatarUpload
-              userId={user.id}
-              displayName={name || profile.display_name || ""}
-              email={user.email}
-              avatarUrl={profile.avatar_url}
-              profileDetails={profile.details}
-              onAvatarUpdated={(updated) => setProfileRow(updated)}
-            />
-            {!hasPhoto ? <p className="mt-2 text-sm text-foreground/70">{copy.photoRequired}</p> : null}
-          </div>
+          {!hasPhoto ? (
+            <div>
+              <p className="text-sm font-medium">{copy.photo}</p>
+              <ProfileAvatarUpload
+                userId={user.id}
+                displayName={name || profile.display_name || ""}
+                email={user.email}
+                avatarUrl={profile.avatar_url}
+                profileDetails={profile.details}
+                onAvatarUpdated={(updated) => setProfileRow(updated)}
+              />
+              <p className="mt-2 text-sm text-foreground/70">{copy.photoRequired}</p>
+            </div>
+          ) : null}
           <ProfileLocationField
             label={copy.location}
             placeholder={copy.location}
@@ -335,15 +351,19 @@ export function QuickSetupContent() {
         </div>
       ) : (
         <div className="mt-6 space-y-5">
-          <div>
-            <p className="text-sm font-medium">{copy.petPhoto}</p>
-            <PetPhotoUpload petId={petId} existingPhotos={existingPetPhotos} onUploadPhoto={onPetPhoto} />
-            {!hasPetPhoto ? <p className="mt-2 text-sm text-foreground/70">{copy.photoRequired}</p> : null}
-          </div>
-          <label className="block text-sm font-medium" htmlFor="pet-name">
-            {copy.petName}
-            <input id="pet-name" className="mt-1 w-full rounded-xl border border-foreground/15 px-3 py-2" value={petName} onChange={(event) => setPetName(event.target.value)} />
-          </label>
+          {!hasPetPhoto ? (
+            <div>
+              <p className="text-sm font-medium">{copy.petPhoto}</p>
+              <PetPhotoUpload petId={petId} existingPhotos={existingPetPhotos} onUploadPhoto={onPetPhoto} />
+              <p className="mt-2 text-sm text-foreground/70">{copy.photoRequired}</p>
+            </div>
+          ) : null}
+          {!isUsablePetName(petName) ? (
+            <label className="block text-sm font-medium" htmlFor="pet-name">
+              {copy.petName}
+              <input id="pet-name" className="mt-1 w-full rounded-xl border border-foreground/15 px-3 py-2" value={petName} onChange={(event) => setPetName(event.target.value)} />
+            </label>
+          ) : null}
           <SelectField id="pet-species" label={copy.species} value={species} onChange={setSpecies} options={SPECIES.map((value) => ({ value, label: value }))} />
           <SelectField id="pet-age" label={copy.age} value={age} onChange={setAge} options={[{ value: "young", label: copy.ages.young }, { value: "adult", label: copy.ages.adult }, { value: "senior", label: copy.ages.senior }]} />
           <SelectField id="pet-size" label={copy.size} value={size} onChange={setSize} options={sizeOptions.map((value) => ({ value, label: value.replaceAll("_", " ") }))} />
@@ -364,6 +384,10 @@ export function QuickSetupContent() {
         <Button
           variant="ghost"
           onClick={() => {
+            if (needsMandatoryPhotoGate(profile)) {
+              router.push(PHOTOS_ONBOARDING_PATH);
+              return;
+            }
             void saveCurrent(profile, false).then(() => router.push(DASHBOARD_PATH));
           }}
         >

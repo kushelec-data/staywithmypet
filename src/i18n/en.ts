@@ -785,11 +785,15 @@ export const en = {
     reviewPromptTitle: "How was your experience?",
     reviewPromptBody: "Leave a review for this booking.",
     essentialSetupTitle: "Essential setup",
-    essentialSetupBody: "Quick Setup is separate from Profile Strength. Finishing it does not publish your listing.",
+    essentialSetupBody:
+      "Essential Setup lists only the basics still missing. It does not change Profile Strength or Trust & Safety, and it does not publish your listing.",
+    essentialSetupSeparate:
+      "Essential Setup, Profile Strength, and Trust & Safety are separate. The next line is marketplace listing visibility, not a score.",
     essentialSetupCta: "Continue Quick Setup",
     essentialSetupExplore: "You chose Explore First. You can finish the short setup whenever you are ready.",
     essentialSetupListing: "Still needed before a listing can be visible",
-    essentialSetupDone: "Quick Setup is complete. Profile Strength and marketplace visibility are unchanged until the remaining listing details are saved.",
+    essentialSetupDone:
+      "Essential Setup is finished. Profile Strength and Trust & Safety stay on their own cards, and marketplace visibility stays as it is until you publish.",
     essentialSetupProfileLink: "Profile details",
     essentialSetupPetsLink: "Pets",
     essentialSetupVisible: "Your Find Care listing is currently visible.",
@@ -797,7 +801,7 @@ export const en = {
     essentialSetupChecklist: "Still needed for Essential Setup",
     essentialSetupOptional: "Optional profile improvements",
     essentialSetupOptionalBody:
-      "Essential Setup is complete. These remaining details are separate from that checklist. Profile Strength is still calculated the same way.",
+      "These are profile improvements, not another round of onboarding. Profile Strength is still calculated the same way.",
     essentialSetupLiving: "Living situation",
     essentialSetupVisibility: "Profile visibility",
     essentialSetupPublishPet: "Publish a pet",
@@ -2520,6 +2524,21 @@ export const en = {
         "Saving this would make an existing public profile visible on Find Care. Use the profile editor for listing details instead. Nothing was published.",
       notVisible: "Quick Setup does not make your listing visible.",
       ages: { young: "Young", adult: "Adult", senior: "Senior" },
+    },
+    photos: {
+      friendTitle: "Add your photo",
+      parentTitle: "Add photos",
+      friendSubtitle: "A personal photo is required before you can browse or open your dashboard.",
+      parentSubtitle:
+        "Add your photo, your pet's photo, and your pet's name. This stays private until you publish it later.",
+      profilePhoto: "Personal photo",
+      petPhoto: "Pet photo",
+      petName: "Pet name",
+      photoRequired: "Upload a photo to continue. A placeholder or sign-in picture does not count.",
+      petNameRequired: "Enter your pet's name so the photo is saved to the right pet.",
+      continue: "Continue",
+      saving: "Saving…",
+      notVisible: "These photos stay private. Nothing is published.",
     },
   },
   termsAcceptance: {

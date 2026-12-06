@@ -3,8 +3,10 @@
 import { DASHBOARD_PATH, ROLE_ONBOARDING_PATH } from "@/lib/auth-routing";
 import {
   isSimplifiedOnboardingEnabled,
+  needsMandatoryPhotoGate,
   needsOnboardingChoice,
   ONBOARDING_PATH,
+  PHOTOS_ONBOARDING_PATH,
   QUICK_SETUP_PATH,
 } from "@/lib/simplified-onboarding";
 import { isEnablingSecondRole, parseProfileSetupEnableParam } from "@/lib/profile-mode";
@@ -32,12 +34,16 @@ export function useRequireCompleteProfile() {
 
   const onRoleOnboardingPage =
     pathname === ROLE_ONBOARDING_PATH || pathname.startsWith(`${ROLE_ONBOARDING_PATH}/`);
+  const onPhotoPage =
+    pathname === PHOTOS_ONBOARDING_PATH || pathname.startsWith(`${PHOTOS_ONBOARDING_PATH}/`);
   const onSimplifiedOnboardingPage =
+    onPhotoPage ||
     pathname === ONBOARDING_PATH ||
     pathname.startsWith(`${ONBOARDING_PATH}/`) ||
     pathname === QUICK_SETUP_PATH ||
     pathname.startsWith(`${QUICK_SETUP_PATH}/`);
   const simplifiedOnboarding = isSimplifiedOnboardingEnabled();
+  const photoGatePending = simplifiedOnboarding && needsMandatoryPhotoGate(profile);
   const choicePending = simplifiedOnboarding && needsOnboardingChoice(profile);
 
   const onProfileFormPage = isProfileFormPath(pathname);
@@ -61,11 +67,18 @@ export function useRequireCompleteProfile() {
     }
 
     if (!rolePending && onRoleOnboardingPage) {
-      router.replace(choicePending ? ONBOARDING_PATH : DASHBOARD_PATH);
+      router.replace(
+        photoGatePending ? PHOTOS_ONBOARDING_PATH : choicePending ? ONBOARDING_PATH : DASHBOARD_PATH,
+      );
       return;
     }
 
-    if (choicePending && !onSimplifiedOnboardingPage && !onRoleOnboardingPage) {
+    if (photoGatePending && !onPhotoPage && !onRoleOnboardingPage) {
+      router.replace(PHOTOS_ONBOARDING_PATH);
+      return;
+    }
+
+    if (choicePending && !photoGatePending && !onSimplifiedOnboardingPage && !onRoleOnboardingPage) {
       router.replace(ONBOARDING_PATH);
       return;
     }
@@ -86,8 +99,10 @@ export function useRequireCompleteProfile() {
     sessionError,
     user,
     rolePending,
+    photoGatePending,
     choicePending,
     simplifiedOnboarding,
+    onPhotoPage,
     onSimplifiedOnboardingPage,
     isIncomplete,
     onRoleOnboardingPage,
@@ -100,7 +115,9 @@ export function useRequireCompleteProfile() {
 
   const redirectToRole = rolePending && !onRoleOnboardingPage;
   const redirectFromRole = !rolePending && onRoleOnboardingPage;
-  const redirectToChoice = choicePending && !onSimplifiedOnboardingPage && !onRoleOnboardingPage;
+  const redirectToPhotos = photoGatePending && !onPhotoPage && !onRoleOnboardingPage;
+  const redirectToChoice =
+    choicePending && !photoGatePending && !onSimplifiedOnboardingPage && !onRoleOnboardingPage;
   const redirectToSetup = !simplifiedOnboarding && !rolePending && isIncomplete && redirectIncompleteToSetup;
   const redirectFromSetup =
     !rolePending && !isIncomplete && pathname === SETUP_PATH && !enablingSecondRole;
@@ -109,7 +126,12 @@ export function useRequireCompleteProfile() {
     Boolean(user) &&
     !authLoading &&
     !profileLoading &&
-    (redirectToRole || redirectFromRole || redirectToChoice || redirectToSetup || redirectFromSetup);
+    (redirectToRole ||
+      redirectFromRole ||
+      redirectToPhotos ||
+      redirectToChoice ||
+      redirectToSetup ||
+      redirectFromSetup);
 
   return {
     ready: !authLoading && !profileLoading && !pendingRedirect,

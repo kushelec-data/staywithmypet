@@ -114,6 +114,20 @@ export function OnboardingFixturePreview() {
         </div>
       </div>
 
+      <section id="photos" className="mx-auto w-full max-w-2xl px-4 py-8">
+        <Logo className="mb-6 h-10 w-auto" />
+        <p className="text-sm text-foreground/70">{t.onboarding.photos.notVisible}</p>
+        <h1 className="mt-2 text-2xl font-semibold">{t.onboarding.photos.parentTitle}</h1>
+        <p className="mt-2 text-sm text-foreground/80">{t.onboarding.photos.parentSubtitle}</p>
+        <div className="mt-6 space-y-5 rounded-2xl border border-foreground/10 bg-white p-4">
+          <p className="text-sm font-medium">{t.onboarding.photos.profilePhoto}</p>
+          <p className="text-sm font-medium">{t.onboarding.photos.petName}</p>
+          <p className="text-sm font-medium">{t.onboarding.photos.petPhoto}</p>
+          <p className="text-sm text-foreground/70">{t.onboarding.photos.photoRequired}</p>
+        </div>
+        <Button className="mt-6">{t.onboarding.photos.continue}</Button>
+      </section>
+
       <section id="choice" className="mx-auto w-full max-w-3xl px-4 py-8">
         <Logo className="mb-6 h-10 w-auto" />
         <h1 className="text-2xl font-semibold sm:text-3xl">{path.title}</h1>
@@ -211,8 +225,6 @@ function ScreenOne({
 }: {
   copy: {
     name: string;
-    photo: string;
-    photoRequired: string;
     location: string;
   };
   name: string;
@@ -223,12 +235,6 @@ function ScreenOne({
         {copy.name}
         <input id={`${name}-quick-name`} className="mt-1 w-full rounded-xl border border-foreground/15 px-3 py-2" defaultValue={name} readOnly />
       </label>
-      <div>
-        <p className="text-sm font-medium">{copy.photo}</p>
-        <div className="mt-2 flex h-24 items-center justify-center rounded-2xl border border-dashed border-foreground/20 text-sm text-foreground/70">
-          {copy.photoRequired}
-        </div>
-      </div>
       <label className="block text-sm font-medium">
         {copy.location}
         <input className="mt-1 w-full rounded-xl border border-foreground/15 px-3 py-2" defaultValue="Tallinn, Estonia" readOnly />
@@ -241,9 +247,6 @@ function ParentScreenTwo({
   copy,
 }: {
   copy: {
-    petPhoto: string;
-    photoRequired: string;
-    petName: string;
     species: string;
     age: string;
     size: string;
@@ -253,16 +256,6 @@ function ParentScreenTwo({
 }) {
   return (
     <div className="mt-6 space-y-5 rounded-2xl border border-foreground/10 bg-white p-4">
-      <div>
-        <p className="text-sm font-medium">{copy.petPhoto}</p>
-        <div className="mt-2 flex h-24 items-center justify-center rounded-2xl border border-dashed border-foreground/20 text-sm text-foreground/70">
-          {copy.photoRequired}
-        </div>
-      </div>
-      <label className="block text-sm font-medium">
-        {copy.petName}
-        <input className="mt-1 w-full rounded-xl border border-foreground/15 px-3 py-2" defaultValue="Lumi" readOnly />
-      </label>
       <FakeSelect label={copy.species} value="dog" options={["dog", "cat", "rabbit", "bird", "other"]} />
       <FakeSelect label={copy.age} value={copy.ages.adult} options={[copy.ages.young, copy.ages.adult, copy.ages.senior]} />
       <FakeSelect label={copy.size} value="under 5 kg" options={sizeOptions.map((value) => value.replaceAll("_", " "))} />

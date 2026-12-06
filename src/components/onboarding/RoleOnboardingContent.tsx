@@ -12,9 +12,11 @@ import { saveUserRole } from "@/lib/profile-setup";
 import { isProfileIncomplete, needsRoleOnboarding } from "@/lib/profile-utils";
 import {
   isSimplifiedOnboardingEnabled,
+  needsMandatoryPhotoGate,
   needsOnboardingChoice,
   ONBOARDING_PATH,
   onboardingModeForProfile,
+  PHOTOS_ONBOARDING_PATH,
 } from "@/lib/simplified-onboarding";
 import { markOnboardingChoicePending } from "@/lib/simplified-onboarding-save";
 import {
@@ -79,7 +81,13 @@ export function RoleOnboardingContent() {
       return;
     }
     if (!profileLoading && profile && !needsRoleOnboarding(profile)) {
-      router.replace(needsOnboardingChoice(profile) ? ONBOARDING_PATH : DASHBOARD_PATH);
+      if (isSimplifiedOnboardingEnabled() && needsMandatoryPhotoGate(profile)) {
+        router.replace(PHOTOS_ONBOARDING_PATH);
+        return;
+      }
+      router.replace(
+        isSimplifiedOnboardingEnabled() && needsOnboardingChoice(profile) ? ONBOARDING_PATH : DASHBOARD_PATH,
+      );
     }
   }, [authLoading, user, profile, profileLoading, router]);
 
@@ -119,7 +127,7 @@ export function RoleOnboardingContent() {
           onboardingModeForProfile(saved),
         );
         setProfileRow(pending);
-        router.push(ONBOARDING_PATH);
+        router.push(PHOTOS_ONBOARDING_PATH);
       } else {
         await refreshProfile();
         router.push(isProfileIncomplete(saved) ? PROFILE_SETUP_PATH : DASHBOARD_PATH);

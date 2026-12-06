@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DASHBOARD_PATH, PROFILE_SETUP_PATH, resolvePostAuthPath, resolvePostLoginPath } from "@/lib/auth-routing";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  DASHBOARD_PATH,
+  initialOnboardingHoldPath,
+  PROFILE_SETUP_PATH,
+  resolvePostAuthPath,
+  resolvePostLoginPath,
+  ROLE_ONBOARDING_PATH,
+} from "@/lib/auth-routing";
 import { parseProfileDetails } from "@/lib/profile-details";
 import { isPetFriendFindCareListingEligible } from "@/lib/profile-required-fields";
 import {
@@ -8,7 +17,10 @@ import {
   isSimplifiedOnboardingEnabled,
   isStoredProfilePhoto,
   missingEssentialFields,
+  needsMandatoryPhotoGate,
   needsOnboardingChoice,
+  petSpeciesForEssentials,
+  PHOTOS_ONBOARDING_PATH,
   withOnboardingProgress,
   wouldNewlyListPetFriend,
 } from "@/lib/simplified-onboarding";
@@ -276,6 +288,208 @@ describe("marketplace listing guard", () => {
     };
     const after = { ...before, display_name: "Ada" };
     expect(wouldNewlyListPetFriend(before, after)).toBe(false);
+  });
+});
+
+const PET_PHOTO = "https://proj.supabase.co/storage/v1/object/public/pet-photos/pet-1/photo.jpg";
+
+function gated(partial: Partial<ProfileRow> = {}): ProfileRow {
+  return profile({
+    avatar_url: null,
+    details: {
+      simplified_onboarding: {
+        photoGate: true,
+        pendingChoice: true,
+        roles: { pet_friend: {} },
+      },
+    },
+    ...partial,
+  });
+}
+
+describe("mandatory photo gate", () => {
+  const previous = process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED;
+
+  afterEach(() => {
+    process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED = previous;
+  });
+
+  it("still requires role_chosen_at before photos", () => {
+    process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED = "true";
+    const row = gated({ role_chosen_at: null });
+    expect(needsMandatoryPhotoGate(row)).toBe(false);
+    expect(resolvePostAuthPath(row)).toBe(ROLE_ONBOARDING_PATH);
+    expect(resolvePostLoginPath(row, "/dashboard")).toBe(ROLE_ONBOARDING_PATH);
+  });
+
+  it("blocks explore, dashboard, and marketplace until a stored photo exists", () => {
+    process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED = "true";
+    const row = gated({ avatar_url: "https://lh3.googleusercontent.com/a/photo" });
+    expect(isStoredProfilePhoto(row.id, row.avatar_url)).toBe(false);
+    expect(needsMandatoryPhotoGate(row)).toBe(true);
+    expect(resolvePostAuthPath(row)).toBe(PHOTOS_ONBOARDING_PATH);
+    expect(resolvePostLoginPath(row, "/dashboard")).toBe(PHOTOS_ONBOARDING_PATH);
+    expect(resolvePostLoginPath(row, "/find-care")).toBe(PHOTOS_ONBOARDING_PATH);
+    expect(initialOnboardingHoldPath("/dashboard", row, true)).toBe(PHOTOS_ONBOARDING_PATH);
+    expect(initialOnboardingHoldPath("/find-care", row, true)).toBe(PHOTOS_ONBOARDING_PATH);
+    expect(initialOnboardingHoldPath("/onboarding/path", row, true)).toBe(PHOTOS_ONBOARDING_PATH);
+    expect(initialOnboardingHoldPath("/onboarding/quick", row, true)).toBe(PHOTOS_ONBOARDING_PATH);
+  });
+
+  it("lets a pet friend continue after a stored profile photo", () => {
+    process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED = "true";
+    const row = gated({ avatar_url: PHOTO });
+    expect(needsMandatoryPhotoGate(row)).toBe(false);
+    expect(resolvePostAuthPath(row)).toBe("/onboarding/path");
+    expect(initialOnboardingHoldPath("/onboarding/photos", row, true)).toBeNull();
+  });
+
+  it("requires a real pet name and a stored pet photo for a pet parent", () => {
+    const parent = gated({
+      role: "pet_parent",
+      active_mode: "pet_parent",
+      avatar_url: PHOTO,
+      details: {
+        simplified_onboarding: {
+          photoGate: true,
+          pendingChoice: true,
+          roles: { pet_parent: { photosReady: true, petId: "pet-1" } },
+        },
+      },
+    });
+    expect(needsMandatoryPhotoGate(parent)).toBe(false);
+    expect(
+      needsMandatoryPhotoGate(parent, {
+        petFactsKnown: true,
+        petName: "Lumi",
+        hasPetPhoto: true,
+        petPhotoUrl: PET_PHOTO,
+      }),
+    ).toBe(false);
+    expect(
+      needsMandatoryPhotoGate(parent, {
+        petFactsKnown: true,
+        petName: "Pet",
+        hasPetPhoto: true,
+        petPhotoUrl: PET_PHOTO,
+      }),
+    ).toBe(true);
+    expect(
+      needsMandatoryPhotoGate(parent, {
+        petFactsKnown: true,
+        petName: "Lumi",
+        hasPetPhoto: true,
+        petPhotoUrl: "https://example.com/placeholder-pet.png",
+      }),
+    ).toBe(true);
+    const unverified = gated({
+      role: "pet_parent",
+      active_mode: "pet_parent",
+      avatar_url: PHOTO,
+      details: {
+        simplified_onboarding: {
+          photoGate: true,
+          pendingChoice: true,
+          roles: { pet_parent: {} },
+        },
+      },
+    });
+    expect(needsMandatoryPhotoGate(unverified)).toBe(true);
+  });
+
+  it("does not redirect existing confirmed customers who are missing photos", () => {
+    process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED = "true";
+    const existing = profile({ avatar_url: null, details: {} });
+    expect(existing.role_chosen_at).toBeTruthy();
+    expect(needsMandatoryPhotoGate(existing)).toBe(false);
+    expect(resolvePostAuthPath(existing)).toBe(DASHBOARD_PATH);
+    expect(resolvePostLoginPath(existing, "/find-care")).toBe("/find-care");
+    expect(initialOnboardingHoldPath("/dashboard", existing, true)).toBeNull();
+    expect(initialOnboardingHoldPath("/find-pets", existing, true)).toBeNull();
+  });
+
+  it("keeps customers who already chose Explore on the dashboard", () => {
+    process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED = "true";
+    const exploring = gated({
+      avatar_url: null,
+      details: {
+        simplified_onboarding: {
+          photoGate: true,
+          pendingChoice: false,
+          roles: { pet_friend: { choice: "explore", step: 1 } },
+        },
+      },
+    });
+    expect(needsMandatoryPhotoGate(exploring)).toBe(false);
+    expect(resolvePostAuthPath(exploring)).toBe(DASHBOARD_PATH);
+    expect(resolvePostLoginPath(exploring, "/messages")).toBe("/messages");
+  });
+
+  it("does not apply the photo gate when the flag is off or unset", () => {
+    delete process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED;
+    const row = gated({ bio: "", languages: [], location: "", public_location: "" });
+    expect(needsMandatoryPhotoGate(row)).toBe(true);
+    expect(resolvePostAuthPath(row)).toBe(PROFILE_SETUP_PATH);
+    expect(initialOnboardingHoldPath("/dashboard", row, false)).toBeNull();
+  });
+
+  it("sends an older pending choice without the photo gate to the path screen", () => {
+    process.env.NEXT_PUBLIC_SIMPLIFIED_ONBOARDING_ENABLED = "true";
+    const pending = profile({
+      avatar_url: null,
+      details: { simplified_onboarding: { pendingChoice: true, roles: {} } },
+    });
+    expect(needsMandatoryPhotoGate(pending)).toBe(false);
+    expect(resolvePostAuthPath(pending)).toBe("/onboarding/path");
+  });
+
+  it("does not treat a draft species placeholder as a chosen species", () => {
+    expect(petSpeciesForEssentials("other", { onboarding_species_pending: true })).toBe("");
+    expect(petSpeciesForEssentials("dog", { onboarding_species_pending: false })).toBe("dog");
+    expect(
+      missingEssentialFields("pet_parent", {
+        displayName: "Ada",
+        hasPhoto: true,
+        hasLocation: true,
+        petTypes: 0,
+        careServices: 0,
+        hasExperience: false,
+        petName: "Lumi",
+        petSpecies: "",
+        petAge: "",
+        petSize: "",
+        petCareServices: 0,
+        hasPetPhoto: true,
+        pets: [
+          {
+            name: "Lumi",
+            species: petSpeciesForEssentials("other", { onboarding_species_pending: true }),
+            age: "",
+            size: "",
+            careServices: 0,
+            hasPhoto: true,
+          },
+        ],
+      }),
+    ).toEqual(["pet_species", "pet_age", "pet_size", "pet_care_needs"]);
+  });
+
+  it("keeps onboarding saves from publishing or sending email", () => {
+    const source = readFileSync(join(process.cwd(), "src/lib/simplified-onboarding-save.ts"), "utf8");
+    expect(source).toContain("wouldNewlyListPetFriend");
+    expect(source).toContain("is_public: false");
+    expect(source).not.toContain("is_public: true");
+    expect(source).not.toContain("sendWelcome");
+    expect(source).not.toContain("sendProfileCompleted");
+    const photos = readFileSync(join(process.cwd(), "src/components/onboarding/MandatoryPhotosContent.tsx"), "utf8");
+    expect(photos).toContain("ProfileAvatarUpload");
+    expect(photos).toContain("PetPhotoUpload");
+    expect(photos).not.toContain("finishLater");
+    expect(photos).not.toContain("sendWelcome");
+    const quick = readFileSync(join(process.cwd(), "src/components/onboarding/QuickSetupContent.tsx"), "utf8");
+    expect(quick).toContain("needsMandatoryPhotoGate");
+    expect(quick).toContain("!hasPhoto");
+    expect(quick).toContain("!isUsablePetName(petName)");
   });
 });
 

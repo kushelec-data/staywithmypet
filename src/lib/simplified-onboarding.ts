@@ -12,6 +12,10 @@ import type { ProfileRow } from "@/lib/profile-utils";
 
 export const ONBOARDING_PATH = "/onboarding/path";
 export const QUICK_SETUP_PATH = "/onboarding/quick";
+export const PHOTOS_ONBOARDING_PATH = "/onboarding/photos";
+
+/** DB species used only so a private pet row can hold a photo before species is chosen. */
+export const ONBOARDING_DRAFT_SPECIES = "other";
 
 export type OnboardingChoice = "explore" | "quick";
 
@@ -19,12 +23,28 @@ export type RoleOnboardingProgress = {
   choice?: OnboardingChoice | null;
   step?: 1 | 2;
   petId?: string | null;
+  /** Set after stored photos for this role were verified. */
+  photosReady?: boolean;
 };
 
 export type SimplifiedOnboardingState = {
   /** Set only when this account saves a role while the flag is on. */
   pendingChoice?: boolean;
+  /**
+   * Set when the role is confirmed under the mandatory photo step.
+   * Existing confirmed customers never get this flag.
+   */
+  photoGate?: boolean;
   roles?: Partial<Record<ProfileActiveMode, RoleOnboardingProgress>>;
+};
+
+export type OnboardingPhotoFacts = {
+  hasProfilePhoto?: boolean;
+  /** When true, pet name and pet photo override the stored photosReady flag. */
+  petFactsKnown?: boolean;
+  petName?: string | null;
+  hasPetPhoto?: boolean;
+  petPhotoUrl?: string | null;
 };
 
 /** Fail closed. Any value other than the exact string "true" keeps today's routing. */
@@ -64,6 +84,60 @@ export function needsOnboardingChoice(profile: ProfileRow | null): boolean {
   if (!entered) return false;
   const progress = roleProgress(profile);
   return progress.choice !== "explore" && progress.choice !== "quick";
+}
+
+export function hasChosenOnboardingPath(profile: ProfileRow | null): boolean {
+  const choice = roleProgress(profile).choice;
+  return choice === "explore" || choice === "quick";
+}
+
+/** Species collected later. A draft row may store `other` until the parent chooses. */
+export function petSpeciesForEssentials(species: string | null | undefined, details: unknown): string {
+  if (details && typeof details === "object" && !Array.isArray(details)) {
+    if ((details as Record<string, unknown>).onboarding_species_pending === true) return "";
+  }
+  return species?.trim() ?? "";
+}
+
+export function isUsablePetName(name: string | null | undefined): boolean {
+  const trimmed = name?.trim() ?? "";
+  return trimmed.length > 0 && trimmed !== "Pet";
+}
+
+/**
+ * Profile photo must be stored for this user. Pet parents also need a real pet
+ * name and a stored pet photo. OAuth avatars and placeholders do not count.
+ * When pet facts are omitted, a parent falls back to the verified photosReady flag.
+ */
+export function mandatoryPhotosSatisfied(
+  profile: ProfileRow | null,
+  facts?: OnboardingPhotoFacts,
+): boolean {
+  if (!profile) return false;
+  const hasProfilePhoto =
+    facts?.hasProfilePhoto ?? isStoredProfilePhoto(profile.id, profile.avatar_url);
+  if (!hasProfilePhoto) return false;
+  if (onboardingModeForProfile(profile) === "pet_friend") return true;
+  if (facts?.petFactsKnown) {
+    if (!isUsablePetName(facts.petName) || !facts.hasPetPhoto) return false;
+    return isStoredPetPhotoUrl(facts.petPhotoUrl);
+  }
+  return roleProgress(profile).photosReady === true;
+}
+
+/**
+ * Photo gate applies only after this account confirms a role while the gate is on,
+ * and only until they choose Explore or Quick Setup. Existing confirmed customers
+ * have no photoGate flag and are not redirected.
+ */
+export function needsMandatoryPhotoGate(
+  profile: ProfileRow | null,
+  facts?: OnboardingPhotoFacts,
+): boolean {
+  if (!profile?.role_chosen_at) return false;
+  if (readSimplifiedOnboarding(profile.details).photoGate !== true) return false;
+  if (hasChosenOnboardingPath(profile)) return false;
+  return !mandatoryPhotosSatisfied(profile, facts);
 }
 
 /** Uploaded avatar in this user's storage folder. OAuth and placeholder URLs do not count. */
