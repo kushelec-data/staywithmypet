@@ -2422,6 +2422,9 @@ export const et = {
       mismatch: "Paroolid ei kattu.",
     },
     oauthFailed: "Google'iga sisselogimine ebaõnnestus. Proovi uuesti või kasuta e-posti.",
+    emailConfirmedLogin: "Sinu e-post on kinnitatud. Jätkamiseks logi sisse.",
+    emailConfirmFailed:
+      "E-posti kinnitamist ei õnnestunud lõpetada. Logi sisse või küsi uus kinnituskiri.",
     profileSessionMismatch:
       "Sinu seanss ei ühtinud sinu profiiliga. Turvalisuse huvides logisime sind välja. Palun logi uuesti sisse.",
     profileCreateFailed: "Konto loodi, kuid profiili ei õnnestunud salvestada. Võta ühendust toega.",

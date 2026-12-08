@@ -1,3 +1,4 @@
+import { emailConfirmationLoginPath, isEmailConfirmationType } from "@/lib/auth-implicit-confirm";
 import { resolvePostLoginPath } from "@/lib/auth-routing";
 import {
   ensureOAuthProfile,
@@ -20,7 +21,9 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const requestedNext = searchParams.get("next");
   const oauthError = searchParams.get("error");
+  const oauthErrorCode = searchParams.get("error_code");
   const oauthErrorDescription = searchParams.get("error_description");
+  const confirmType = searchParams.get("type");
 
   logAuthCallback("callback received", {
     hasCode: Boolean(code),
@@ -30,6 +33,22 @@ export async function GET(request: NextRequest) {
   });
 
   const { supabase, redirectTo } = createRouteHandlerClient(request);
+
+  const emailConfirmWithoutCode = !code
+    ? emailConfirmationLoginPath({
+        type: confirmType,
+        errorCode: oauthErrorCode,
+        errorDescription: oauthErrorDescription,
+      })
+    : null;
+  if (emailConfirmWithoutCode) {
+    logAuthCallbackWarn("email confirmation returned without a session", {
+      confirmType,
+      oauthError: oauthError ?? null,
+      oauthErrorCode: oauthErrorCode ?? null,
+    });
+    return redirectTo(emailConfirmWithoutCode);
+  }
 
   if (oauthError) {
     logAuthCallbackWarn("oauth provider error", {
@@ -48,6 +67,11 @@ export async function GET(request: NextRequest) {
 
   if (exchangeError) {
     logAuthCallbackWarn("exchangeCodeForSession error", { message: exchangeError.message });
+    const emailConfirmPath = emailConfirmationLoginPath({
+      type: confirmType,
+      errorDescription: exchangeError.message,
+    });
+    if (emailConfirmPath) return redirectTo(emailConfirmPath);
   } else {
     logAuthCallback("exchangeCodeForSession success");
   }
@@ -58,6 +82,13 @@ export async function GET(request: NextRequest) {
     logAuthCallbackError("no authenticated user after retries", {
       exchangeFailed: Boolean(exchangeError),
     });
+    if (!exchangeError) {
+      const established = emailConfirmationLoginPath({
+        type: confirmType,
+        confirmationSucceeded: isEmailConfirmationType(confirmType),
+      });
+      if (established) return redirectTo(established);
+    }
     return redirectTo("/login?error=auth");
   }
 

@@ -4,6 +4,9 @@ import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
   confirmExchangeErrorPath,
+  EMAIL_CONFIRM_FAILED_LOGIN_PATH,
+  EMAIL_CONFIRMED_LOGIN_PATH,
+  emailConfirmationLoginPath,
   implicitConfirmBootstrapHtml,
   implicitConfirmClientTarget,
   implicitConfirmRedirectHref,
@@ -55,7 +58,11 @@ describe("implicit email confirmation", () => {
         hasAccessToken: false,
         hasRefreshToken: false,
       }),
-    ).toEqual({ path: "/login?error=auth", keepHash: false });
+    ).toEqual({ path: EMAIL_CONFIRM_FAILED_LOGIN_PATH, keepHash: false });
+    expect(emailConfirmationLoginPath({ type: "signup" })).toBe(EMAIL_CONFIRM_FAILED_LOGIN_PATH);
+    expect(
+      emailConfirmationLoginPath({ type: "signup", confirmationSucceeded: true }),
+    ).toBe(EMAIL_CONFIRMED_LOGIN_PATH);
   });
 
   it("keeps a real recovery link on the reset page", () => {
@@ -78,7 +85,15 @@ describe("implicit email confirmation", () => {
   });
 
   it("sends signup exchange failures to login and recovery failures to reset", () => {
-    expect(confirmExchangeErrorPath("signup", "/dashboard", "otp expired")).toBe("/login?error=auth");
+    expect(confirmExchangeErrorPath("signup", "/dashboard", "otp expired")).toBe(
+      EMAIL_CONFIRM_FAILED_LOGIN_PATH,
+    );
+    expect(confirmExchangeErrorPath("signup", "/dashboard", "code verifier missing")).toBe(
+      EMAIL_CONFIRMED_LOGIN_PATH,
+    );
+    expect(confirmExchangeErrorPath(null, "/dashboard", "Google sign-in was cancelled")).toBe(
+      "/login?error=auth",
+    );
     expect(confirmExchangeErrorPath("recovery", "/reset-password", "otp expired")).toBe(
       "/reset-password?recovery_error=otp%20expired",
     );
@@ -88,6 +103,8 @@ describe("implicit email confirmation", () => {
     const html = implicitConfirmBootstrapHtml();
     expect(html).toContain('location.replace("/auth/session"');
     expect(html).toContain('location.replace("/login?error=auth")');
+    expect(html).toContain('location.replace("/login?error=confirm")');
+    expect(html).toContain('location.replace("/login?verified=email")');
     expect(html).not.toContain("eyJ");
     const confirm = readSource("src/app/auth/confirm/route.ts");
     expect(confirm).toContain("implicitConfirmBootstrapHtml");
@@ -97,6 +114,19 @@ describe("implicit email confirmation", () => {
     expect(resetForm).toContain("/auth/session");
     expect(resetForm).toContain("window.location.href");
     expect(resetForm).not.toContain("if (cancelled) return");
+  });
+
+  it("does not treat type=signup without a session as a confirmed email", () => {
+    const href = "http://localhost:3000/auth/confirm?type=signup&next=%2Fdashboard";
+    expect(runConfirmBootstrap(href)).toBe(EMAIL_CONFIRM_FAILED_LOGIN_PATH);
+    expect(implicitConfirmRedirectHref(href)).toBe(EMAIL_CONFIRM_FAILED_LOGIN_PATH);
+  });
+
+  it("treats a consumed PKCE confirmation as confirmed", () => {
+    const href =
+      "http://localhost:3000/auth/confirm?error_code=flow_state_not_found&error_description=Flow%20state%20not%20found";
+    expect(runConfirmBootstrap(href)).toBe(EMAIL_CONFIRMED_LOGIN_PATH);
+    expect(implicitConfirmRedirectHref(href)).toBe(EMAIL_CONFIRMED_LOGIN_PATH);
   });
 
   it("keeps a recovery fragment on the reset page instead of showing a missing token", () => {

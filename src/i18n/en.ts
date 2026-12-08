@@ -2418,6 +2418,9 @@ export const en = {
       mismatch: "Passwords do not match.",
     },
     oauthFailed: "Google sign-in failed. Please try again or use email.",
+    emailConfirmedLogin: "Your email is confirmed. Please log in to continue.",
+    emailConfirmFailed:
+      "We could not finish confirming your email. Please log in, or request a new confirmation email.",
     profileSessionMismatch:
       "Your session did not match your account profile. For your security, you have been signed out. Please sign in again.",
     profileCreateFailed: "Your account was created but the profile could not be saved. Contact support.",

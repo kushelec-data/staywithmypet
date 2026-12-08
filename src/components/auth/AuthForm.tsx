@@ -142,13 +142,25 @@ export function AuthForm({ mode }: AuthFormProps) {
   }, [searchParams, t.auth.loginPasswordResetSuccess]);
 
   useEffect(() => {
+    if (searchParams.get("verified") === "email") {
+      setSuccess(t.auth.emailConfirmedLogin);
+    }
+    if (searchParams.get("error") === "confirm") {
+      setError(t.auth.emailConfirmFailed);
+    }
     if (searchParams.get("error") === "auth") {
       setError(t.auth.oauthFailed);
     }
     if (searchParams.get("error") === PROFILE_SESSION_MISMATCH_PARAM) {
       setError(t.auth.profileSessionMismatch);
     }
-  }, [searchParams, t.auth.oauthFailed, t.auth.profileSessionMismatch]);
+  }, [
+    searchParams,
+    t.auth.emailConfirmFailed,
+    t.auth.emailConfirmedLogin,
+    t.auth.oauthFailed,
+    t.auth.profileSessionMismatch,
+  ]);
 
   async function finishSession(displayName?: string) {
     await completeAuthSession(supabase, {

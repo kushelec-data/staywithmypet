@@ -1,4 +1,9 @@
-import { confirmExchangeErrorPath, implicitConfirmBootstrapHtml } from "@/lib/auth-implicit-confirm";
+import {
+  confirmExchangeErrorPath,
+  emailConfirmationLoginPath,
+  implicitConfirmBootstrapHtml,
+} from "@/lib/auth-implicit-confirm";
+import { isRecoveryConfirmType } from "@/lib/auth-confirm-redirect";
 import { logRecoveryExchangeDev, recoveryTypeFromQuery } from "@/lib/auth-recovery-dev";
 import { ensureOAuthProfile, waitForAuthUser } from "@/lib/auth-callback";
 import { resolveConfirmRedirectPath } from "@/lib/auth-confirm-redirect";
@@ -77,7 +82,15 @@ async function finishConfirm(
   const user = await waitForAuthUser(supabase);
 
   if (!user) {
-    return redirectTo("/login?error=auth");
+    if (isRecoveryConfirmType(confirmType)) {
+      return redirectTo("/login?error=auth");
+    }
+    return redirectTo(
+      emailConfirmationLoginPath({
+        type: confirmType,
+        confirmationSucceeded: true,
+      }) ?? "/login?error=auth",
+    );
   }
 
   if (confirmType === "recovery") {
