@@ -1587,6 +1587,8 @@ export const et = {
     openingCheckout: "Avan makse…",
     redirecting: "Suunan…",
     checkoutError: "Makse alustamine ebaõnnestus.",
+    threeMonthRenewalNotice:
+      "Pikeneb iga 3 kuu järel hinnaga {price}, kui seda enne pikendamist ei tühistata. Sooduskood kehtib ainult esimesele 3-kuulisele perioodile.",
     checkoutMissingUrl: "Makse seansil puudub URL.",
     activeMembershipExists: "Aktiivne liikmelisus on juba olemas",
     petParentPlans: [

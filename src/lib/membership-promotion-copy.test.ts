@@ -39,6 +39,20 @@ describe("membership promotion copy", () => {
     expect(et.membershipUpsell.notNow).toBe("Mitte praegu");
   });
 
+  it("discloses the standard three-month renewal price before checkout", () => {
+    expect(en.pricing.threeMonthRenewalNotice).toContain("{price}");
+    expect(en.pricing.threeMonthRenewalNotice).toContain("every 3 months");
+    expect(en.pricing.threeMonthRenewalNotice).toContain("first 3-month period");
+    expect(et.pricing.threeMonthRenewalNotice).toContain("{price}");
+    expect(et.pricing.threeMonthRenewalNotice).toContain("3 kuu");
+    const plans = readFileSync(
+      join(process.cwd(), "src/components/pricing/MembershipPlans.tsx"),
+      "utf8",
+    );
+    expect(plans).toContain("planAllowsManualPromotionCode(plan.id)");
+    expect(plans).toContain('data-testid="three-month-renewal-notice"');
+  });
+
   it("does not expose retired access-code copy keys", () => {
     expect(en).not.toHaveProperty("testAccess");
     expect(et).not.toHaveProperty("testAccess");

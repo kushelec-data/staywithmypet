@@ -148,7 +148,18 @@ export function shouldShowMembershipDiscountBanner(input: {
   return isMembershipDiscountCampaignActive(input);
 }
 
-/** Stripe checkout params. Campaign off → full catalog price, no coupon field. */
+const MANUAL_PROMOTION_CODE_PLAN_IDS = new Set(["3-month-owner", "3-month-friend"]);
+
+/** Three-month subscriptions can accept a manually entered Stripe promotion code. */
+export function planAllowsManualPromotionCode(planId: string | null | undefined): boolean {
+  return MANUAL_PROMOTION_CODE_PLAN_IDS.has((planId ?? "").trim().toLowerCase());
+}
+
+/**
+ * Stripe checkout params.
+ * The launch campaign can still auto-apply its own coupon when that campaign is on.
+ * Otherwise only the three-month plans offer a promotion-code field. Nothing is applied automatically.
+ */
 export function stripeCheckoutPromotionParams(input: {
   planId: string;
   isNewCustomer?: boolean;
@@ -158,9 +169,11 @@ export function stripeCheckoutPromotionParams(input: {
 } = { planId: "" }): StripeCheckoutPromotionParams {
   const config = readMembershipDiscountCampaign(input.env);
   const active = isMembershipDiscountCampaignActive({ ...input, config });
-  if (!active) return { allow_promotion_codes: false };
-  if (config.autoApplyCoupon && config.couponId) {
+  if (active && config.autoApplyCoupon && config.couponId) {
     return { discounts: [{ coupon: config.couponId }] };
   }
-  return { allow_promotion_codes: true };
+  if (active || planAllowsManualPromotionCode(input.planId)) {
+    return { allow_promotion_codes: true };
+  }
+  return { allow_promotion_codes: false };
 }

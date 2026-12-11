@@ -1579,6 +1579,8 @@ export const en = {
     openingCheckout: "Opening checkout…",
     redirecting: "Redirecting…",
     checkoutError: "Could not start checkout.",
+    threeMonthRenewalNotice:
+      "Renews at {price} every 3 months unless cancelled before renewal. A promotional code applies only to the first 3-month period.",
     checkoutMissingUrl: "Checkout session missing URL.",
     activeMembershipExists: "Active membership already exists",
     petParentPlans: [

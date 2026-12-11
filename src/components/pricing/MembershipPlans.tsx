@@ -17,6 +17,7 @@ import {
   type PlanCheckoutErrors,
 } from "@/lib/membership-plan-checkout-state";
 import type { ProfileActiveMode } from "@/lib/profile-mode";
+import { planAllowsManualPromotionCode } from "@/lib/membership-discount-campaign";
 import type { WelcomeOfferDisplayMode } from "@/lib/new-member-promotion";
 
 export type PricingPlan = {
@@ -130,6 +131,7 @@ function PlanCard({
   cancelPlanLabel,
   cancelPlanLoading,
   onCancelPlan,
+  renewalNotice,
 }: {
   plan: PricingPlan;
   variant: "marketing" | "account";
@@ -164,6 +166,7 @@ function PlanCard({
   cancelPlanLabel?: string;
   cancelPlanLoading?: boolean;
   onCancelPlan?: () => void;
+  renewalNotice?: string;
 }) {
   const isCurrent =
     variant === "account" &&
@@ -291,6 +294,11 @@ function PlanCard({
           </li>
         ))}
       </ul>
+      {renewalNotice ? (
+        <p className="mt-4 text-sm font-medium leading-relaxed text-foreground" data-testid="three-month-renewal-notice">
+          {renewalNotice}
+        </p>
+      ) : null}
       {variant === "marketing" ? (
         showComingSoon ? (
           <Button
@@ -561,6 +569,11 @@ export function MembershipPlans({
           cancelPlanLoading={cancelPlanLoading}
           onCancelPlan={onCancelPlan}
           roleHasActiveMembership={roleHasActiveMembership}
+          renewalNotice={
+            planAllowsManualPromotionCode(plan.id)
+              ? t.pricing.threeMonthRenewalNotice.replace("{price}", plan.price)
+              : undefined
+          }
         />
       ))}
     </div>

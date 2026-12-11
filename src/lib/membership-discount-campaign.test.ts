@@ -3,6 +3,7 @@ import {
   isMembershipDiscountCampaignActive,
   readMembershipDiscountCampaign,
   shouldShowMembershipDiscountBanner,
+  planAllowsManualPromotionCode,
   stripeCheckoutPromotionParams,
 } from "@/lib/membership-discount-campaign";
 
@@ -33,8 +34,25 @@ describe("membership discount campaign", () => {
     expect(isMembershipDiscountCampaignActive({ env: {} })).toBe(false);
     expect(shouldShowMembershipDiscountBanner({ env: {} })).toBe(false);
     expect(stripeCheckoutPromotionParams({ planId: "3-month-owner", env: {} })).toEqual({
+      allow_promotion_codes: true,
+    });
+    expect(stripeCheckoutPromotionParams({ planId: "3-month-friend", env: {} })).toEqual({
+      allow_promotion_codes: true,
+    });
+    expect(stripeCheckoutPromotionParams({ planId: "one-time-owner", env: {} })).toEqual({
       allow_promotion_codes: false,
     });
+    expect(stripeCheckoutPromotionParams({ planId: "1-year-owner", env: {} })).toEqual({
+      allow_promotion_codes: false,
+    });
+    expect(stripeCheckoutPromotionParams({ planId: "one-time-friend", env: {} })).toEqual({
+      allow_promotion_codes: false,
+    });
+    expect(stripeCheckoutPromotionParams({ planId: "1-year-friend", env: {} })).toEqual({
+      allow_promotion_codes: false,
+    });
+    expect(planAllowsManualPromotionCode("3-month-owner")).toBe(true);
+    expect(planAllowsManualPromotionCode("1-year-friend")).toBe(false);
   });
 
   it("requires both enabled and banner flags before showing promotional UI", () => {
@@ -81,6 +99,18 @@ describe("membership discount campaign", () => {
         planId: "3-month-friend",
       }),
     ).toBe(true);
+  });
+
+  it("does not auto-apply a coupon while the campaign is off", () => {
+    expect(
+      stripeCheckoutPromotionParams({
+        planId: "3-month-owner",
+        env: {
+          MEMBERSHIP_DISCOUNT_AUTO_APPLY: "true",
+          MEMBERSHIP_DISCOUNT_COUPON_ID: "coupon_welcome90",
+        },
+      }),
+    ).toEqual({ allow_promotion_codes: true });
   });
 
   it("auto-applies a coupon only when the campaign is on and auto-apply is approved", () => {
