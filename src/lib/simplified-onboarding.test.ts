@@ -528,6 +528,10 @@ describe("mandatory photo gate", () => {
     expect(photos).toContain("ProfileAvatarUpload");
     expect(photos).toContain("PetPhotoUpload");
     expect(photos).toContain("uploadBeforePetId={!petId}");
+    expect(photos).toContain("disabled={saving}");
+    expect(photos).not.toContain("disabled={saving || !canContinue}");
+    expect(photos).toContain("setError(copy.photoRequired)");
+    expect(photos).toContain("setError(copy.petNameRequired)");
     expect(photos).not.toContain("finishLater");
     expect(photos).not.toContain("sendWelcome");
     const quick = readFileSync(join(process.cwd(), "src/components/onboarding/QuickSetupContent.tsx"), "utf8");

@@ -76,6 +76,7 @@ export function MandatoryPhotosContent() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const lastNameSave = useRef("");
+  const continueErrorRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (authLoading || profileLoading) return;
@@ -245,6 +246,11 @@ export function MandatoryPhotosContent() {
     }
   }
 
+  useEffect(() => {
+    if (!error) return;
+    continueErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
+
   async function continueNext() {
     if (!profile || saving) return;
     if (!hasPhoto) {
@@ -298,9 +304,6 @@ export function MandatoryPhotosContent() {
     );
   }
 
-  const parentReady = hasPhoto && isUsablePetName(petName) && hasPetPhoto && isStoredPetPhotoUrl(petPhotoUrl);
-  const canContinue = mode === "pet_friend" ? hasPhoto : parentReady;
-
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-6 flex justify-center">
@@ -313,8 +316,6 @@ export function MandatoryPhotosContent() {
       <p className="mt-2 text-sm text-foreground/80">
         {mode === "pet_friend" ? copy.friendSubtitle : copy.parentSubtitle}
       </p>
-      {error ? <p className={`${STATUS_ALERT_ERROR_CLASS} mt-4`}>{error}</p> : null}
-
       <div className="mt-6 space-y-5">
         <div>
           <p className="text-sm font-medium">{copy.profilePhoto}</p>
@@ -355,7 +356,12 @@ export function MandatoryPhotosContent() {
       </div>
 
       <div className="mt-8">
-        <Button className="w-full sm:w-auto" disabled={saving || !canContinue} onClick={() => void continueNext()}>
+        {error ? (
+          <p ref={continueErrorRef} className={`${STATUS_ALERT_ERROR_CLASS} mb-4`} role="alert">
+            {error}
+          </p>
+        ) : null}
+        <Button className="w-full sm:w-auto" disabled={saving} onClick={() => void continueNext()}>
           {saving ? copy.saving : copy.continue}
         </Button>
       </div>
