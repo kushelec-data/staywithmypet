@@ -74,8 +74,12 @@ export function MandatoryPhotosContent() {
   const [loadedPetId, setLoadedPetId] = useState<string | null>(null);
   const [stayOnForm, setStayOnForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [missingField, setMissingField] = useState<"personalPhoto" | "petName" | "petPhoto" | null>(null);
   const [saving, setSaving] = useState(false);
   const lastNameSave = useRef("");
+  const personalPhotoRef = useRef<HTMLDivElement>(null);
+  const petNameRef = useRef<HTMLLabelElement>(null);
+  const petPhotoRef = useRef<HTMLDivElement>(null);
   const continueErrorRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -152,6 +156,14 @@ export function MandatoryPhotosContent() {
   }, [mode, profile, storedPetId]);
 
   const hasPhoto = Boolean(user && profile && isStoredProfilePhoto(user.id, profile.avatar_url));
+  const missingMessage =
+    missingField === "personalPhoto"
+      ? copy.personalPhotoRequired
+      : missingField === "petName"
+        ? copy.petNameRequired
+        : missingField === "petPhoto"
+          ? copy.petPhotoRequired
+          : null;
   const facts: OnboardingPhotoFacts = {
     hasProfilePhoto: hasPhoto,
     petFactsKnown,
@@ -219,7 +231,7 @@ export function MandatoryPhotosContent() {
   async function onPetPhoto(file: File) {
     if (!profile || !user) throw new Error(copy.photoRequired);
     if (!isUsablePetName(petName)) {
-      setError(copy.petNameRequired);
+      showMissingField("petName", copy.petNameRequired);
       throw new Error(copy.petNameRequired);
     }
     setSaving(true);
@@ -236,9 +248,9 @@ export function MandatoryPhotosContent() {
       setExistingPetPhotos(existing);
       setHasPetPhoto(Boolean(stored));
       setPetPhotoUrl(stored?.url ?? null);
-      if (!stored) throw new Error(copy.photoRequired);
+      if (!stored) throw new Error(copy.petPhotoRequired);
     } catch (err) {
-      const message = err instanceof Error ? err.message : copy.photoRequired;
+      const message = err instanceof Error ? err.message : copy.petPhotoRequired;
       setError(message);
       throw err instanceof Error ? err : new Error(message);
     } finally {
@@ -247,28 +259,59 @@ export function MandatoryPhotosContent() {
   }
 
   useEffect(() => {
-    if (!error) return;
-    continueErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [error]);
+    if (missingField === "personalPhoto" && hasPhoto) {
+      setMissingField(null);
+      setError(null);
+      return;
+    }
+    if (missingField === "petName" && isUsablePetName(petName)) {
+      setMissingField(null);
+      setError(null);
+      return;
+    }
+    if (missingField === "petPhoto" && hasPetPhoto && isStoredPetPhotoUrl(petPhotoUrl)) {
+      setMissingField(null);
+      setError(null);
+    }
+  }, [hasPhoto, hasPetPhoto, missingField, petName, petPhotoUrl]);
+
+  useEffect(() => {
+    if (!missingField && !error) return;
+    const target =
+      missingField === "personalPhoto"
+        ? personalPhotoRef.current
+        : missingField === "petName"
+          ? petNameRef.current
+          : missingField === "petPhoto"
+            ? petPhotoRef.current
+            : continueErrorRef.current;
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [error, missingField]);
+
+  function showMissingField(field: "personalPhoto" | "petName" | "petPhoto", message: string) {
+    setMissingField(field);
+    setError(message);
+  }
 
   async function continueNext() {
     if (!profile || saving) return;
     if (!hasPhoto) {
-      setError(copy.photoRequired);
+      showMissingField("personalPhoto", copy.personalPhotoRequired);
       return;
     }
     setSaving(true);
     setError(null);
+    setMissingField(null);
     try {
       let current: ProfileRow = profile;
       if (mode === "pet_parent") {
         if (!isUsablePetName(petName)) {
-          setError(copy.petNameRequired);
+          showMissingField("petName", copy.petNameRequired);
           setSaving(false);
           return;
         }
         if (!hasPetPhoto || !isStoredPetPhotoUrl(petPhotoUrl)) {
-          setError(copy.photoRequired);
+          showMissingField("petPhoto", copy.petPhotoRequired);
           setSaving(false);
           return;
         }
@@ -281,7 +324,18 @@ export function MandatoryPhotosContent() {
       setProfileRow(saved);
       router.push(ONBOARDING_PATH);
     } catch (err) {
-      setError(err instanceof MandatoryPhotoGateError ? copy.photoRequired : err instanceof Error ? err.message : copy.photoRequired);
+      if (err instanceof MandatoryPhotoGateError) {
+        if (!hasPhoto) showMissingField("personalPhoto", copy.personalPhotoRequired);
+        else if (mode === "pet_parent" && (!hasPetPhoto || !isStoredPetPhotoUrl(petPhotoUrl))) {
+          showMissingField("petPhoto", copy.petPhotoRequired);
+        } else {
+          setMissingField(null);
+          setError(copy.photoRequired);
+        }
+      } else {
+        setMissingField(null);
+        setError(err instanceof Error ? err.message : copy.photoRequired);
+      }
     } finally {
       setSaving(false);
     }
@@ -317,8 +371,16 @@ export function MandatoryPhotosContent() {
         {mode === "pet_friend" ? copy.friendSubtitle : copy.parentSubtitle}
       </p>
       <div className="mt-6 space-y-5">
-        <div>
-          <p className="text-sm font-medium">{copy.profilePhoto}</p>
+        <div
+          ref={personalPhotoRef}
+          className={`scroll-mt-4 rounded-2xl p-3 ${
+            missingField === "personalPhoto" ? "bg-error-bg ring-2 ring-brand-pink" : ""
+          }`}
+        >
+          <p className="text-sm font-medium">
+            {copy.profilePhoto}{" "}
+            <span className="font-normal text-foreground/70">({copy.required})</span>
+          </p>
           <ProfileAvatarUpload
             userId={user.id}
             displayName={profile.display_name || ""}
@@ -327,36 +389,70 @@ export function MandatoryPhotosContent() {
             profileDetails={profile.details}
             onAvatarUpdated={(updated) => setProfileRow(updated)}
           />
-          {!hasPhoto ? <p className="mt-2 text-sm text-foreground/70">{copy.photoRequired}</p> : null}
+          {!hasPhoto && missingField !== "personalPhoto" ? (
+            <p className="mt-2 text-sm text-foreground/70">{copy.personalPhotoRequired}</p>
+          ) : null}
+          {missingField === "personalPhoto" && missingMessage ? (
+            <p className={`${STATUS_ALERT_ERROR_CLASS} mt-3`} role="alert">
+              {missingMessage}
+            </p>
+          ) : null}
         </div>
 
         {mode === "pet_parent" ? (
           <>
-            <label className="block text-sm font-medium" htmlFor="mandatory-pet-name">
-              {copy.petName}
+            <label
+              ref={petNameRef}
+              className={`block scroll-mt-4 rounded-2xl text-sm font-medium ${
+                missingField === "petName" ? "bg-error-bg p-3 ring-2 ring-brand-pink" : ""
+              }`}
+              htmlFor="mandatory-pet-name"
+            >
+              {copy.petName}{" "}
+              <span className="font-normal text-foreground/70">({copy.required})</span>
               <input
                 id="mandatory-pet-name"
                 className="mt-1 w-full rounded-xl border border-foreground/15 px-3 py-2"
                 value={petName}
                 onChange={(event) => setPetName(event.target.value)}
               />
+              {missingField === "petName" && missingMessage ? (
+                <p className={`${STATUS_ALERT_ERROR_CLASS} mt-3 font-normal`} role="alert">
+                  {missingMessage}
+                </p>
+              ) : null}
             </label>
-            <div>
-              <p className="text-sm font-medium">{copy.petPhoto}</p>
+            <div
+              ref={petPhotoRef}
+              className={`scroll-mt-4 rounded-2xl p-3 ${
+                missingField === "petPhoto" ? "bg-error-bg ring-2 ring-brand-pink" : ""
+              }`}
+            >
+              <p className="text-sm font-medium">
+                {copy.petPhoto}{" "}
+                <span className="font-normal text-foreground/70">({copy.required})</span>
+              </p>
               <PetPhotoUpload
                 petId={petId}
                 uploadBeforePetId={!petId}
                 existingPhotos={existingPetPhotos}
                 onUploadPhoto={onPetPhoto}
               />
-              {!hasPetPhoto ? <p className="mt-2 text-sm text-foreground/70">{copy.photoRequired}</p> : null}
+              {!hasPetPhoto && missingField !== "petPhoto" ? (
+                <p className="mt-2 text-sm text-foreground/70">{copy.petPhotoRequired}</p>
+              ) : null}
+              {missingField === "petPhoto" && missingMessage ? (
+                <p className={`${STATUS_ALERT_ERROR_CLASS} mt-3`} role="alert">
+                  {missingMessage}
+                </p>
+              ) : null}
             </div>
           </>
         ) : null}
       </div>
 
       <div className="mt-8">
-        {error ? (
+        {error && !missingField ? (
           <p ref={continueErrorRef} className={`${STATUS_ALERT_ERROR_CLASS} mb-4`} role="alert">
             {error}
           </p>

@@ -2540,7 +2540,11 @@ export const en = {
       profilePhoto: "Personal photo",
       petPhoto: "Pet photo",
       petName: "Pet name",
+      required: "required",
       photoRequired: "Upload a photo to continue. A placeholder or sign-in picture does not count.",
+      personalPhotoRequired:
+        "Please upload a photo of yourself to continue. Your pet's photo is not sufficient.",
+      petPhotoRequired: "Please upload a photo of your pet to continue.",
       petNameRequired: "Enter your pet's name so the photo is saved to the right pet.",
       continue: "Continue",
       saving: "Saving…",

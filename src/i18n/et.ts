@@ -2544,7 +2544,11 @@ export const et = {
       profilePhoto: "Isiklik foto",
       petPhoto: "Lemmiklooma foto",
       petName: "Lemmiklooma nimi",
+      required: "kohustuslik",
       photoRequired: "Jätkamiseks laadi foto üles. Kohatäide ega sisselogimispilt ei loe.",
+      personalPhotoRequired:
+        "Jätkamiseks laadi üles foto endast. Ainult lemmiklooma fotost ei piisa.",
+      petPhotoRequired: "Jätkamiseks laadi üles oma lemmiklooma foto.",
       petNameRequired: "Sisesta lemmiku nimi, et foto salvestuks õige lemmiku juurde.",
       continue: "Jätka",
       saving: "Salvestan…",

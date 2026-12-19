@@ -530,8 +530,23 @@ describe("mandatory photo gate", () => {
     expect(photos).toContain("uploadBeforePetId={!petId}");
     expect(photos).toContain("disabled={saving}");
     expect(photos).not.toContain("disabled={saving || !canContinue}");
-    expect(photos).toContain("setError(copy.photoRequired)");
-    expect(photos).toContain("setError(copy.petNameRequired)");
+    expect(photos).toContain("copy.personalPhotoRequired");
+    expect(photos).toContain("copy.petPhotoRequired");
+    expect(photos).toContain("copy.required");
+    expect(photos).toContain("personalPhotoRef");
+    expect(photos).toContain("petPhotoRef");
+    expect(photos).toContain("scrollIntoView");
+    expect(photos).toContain("showMissingField(\"petName\", copy.petNameRequired)");
+    expect(photos).toContain("showMissingField(\"personalPhoto\", copy.personalPhotoRequired)");
+    expect(photos).toContain("showMissingField(\"petPhoto\", copy.petPhotoRequired)");
+    expect(en.onboarding.photos.personalPhotoRequired).toBe(
+      "Please upload a photo of yourself to continue. Your pet's photo is not sufficient.",
+    );
+    expect(en.onboarding.photos.petPhotoRequired).toBe("Please upload a photo of your pet to continue.");
+    expect(et.onboarding.photos.personalPhotoRequired).toBe(
+      "Jätkamiseks laadi üles foto endast. Ainult lemmiklooma fotost ei piisa.",
+    );
+    expect(et.onboarding.photos.petPhotoRequired).toBe("Jätkamiseks laadi üles oma lemmiklooma foto.");
     expect(photos).not.toContain("finishLater");
     expect(photos).not.toContain("sendWelcome");
     const quick = readFileSync(join(process.cwd(), "src/components/onboarding/QuickSetupContent.tsx"), "utf8");
