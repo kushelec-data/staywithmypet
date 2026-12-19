@@ -39,6 +39,14 @@ function readSource(relativePath: string): string {
 }
 
 describe("implicit email confirmation", () => {
+  it("recovers a homepage signup fragment onto the session page", () => {
+    expect(
+      implicitConfirmRedirectHref(
+        "https://www.staywithmypet.ee/#access_token=access-token&refresh_token=refresh-token&type=signup",
+      ),
+    ).toBe("/auth/session#access_token=access-token&refresh_token=refresh-token&type=signup");
+  });
+
   it("sends a signup fragment to the session page and keeps the hash for the browser", () => {
     expect(
       implicitConfirmClientTarget({

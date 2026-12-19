@@ -5,6 +5,7 @@ import { ConsentAwareAnalytics } from "@/components/cookies/ConsentAwareAnalytic
 import { ConsentAwareGoogleAnalytics } from "@/components/cookies/ConsentAwareGoogleAnalytics";
 import { ConsentAwareMetaPixel } from "@/components/cookies/ConsentAwareMetaPixel";
 import { CookieConsentMount } from "@/components/cookies/CookieConsentMount";
+import { AuthHashRecovery } from "@/components/auth/AuthHashRecovery";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { AuthProvider } from "@/context/AuthContext";
 import { LanguageProvider } from "@/context/LanguageContext";
@@ -46,6 +47,7 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col overflow-x-hidden bg-background font-sans text-foreground antialiased">
         <LanguageProvider>
           <AuthProvider>
+            <AuthHashRecovery />
             <ProfileProvider>
               <FavoritesProvider>
                 <SiteChrome>

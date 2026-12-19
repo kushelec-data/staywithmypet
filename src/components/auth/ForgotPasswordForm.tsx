@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { useLanguage } from "@/context/LanguageContext";
-import { getAuthRedirectOrigin } from "@/lib/auth";
+import { getAuthConfirmUrl } from "@/lib/auth";
 import { formatAuthError } from "@/lib/auth-messages";
 import { createClient } from "@/lib/supabase";
 import { useMemo, useState } from "react";
@@ -40,8 +40,7 @@ export function ForgotPasswordForm() {
     const email = String(form.get("email") ?? "").trim();
 
     try {
-      const origin = getAuthRedirectOrigin();
-      const redirectTo = `${origin}/auth/confirm?next=${encodeURIComponent("/reset-password")}`;
+      const redirectTo = getAuthConfirmUrl("/reset-password");
       if (process.env.NODE_ENV !== "production") {
         console.info("[auth:recovery:forgot-password]", { redirectTo });
       }

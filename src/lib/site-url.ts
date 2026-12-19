@@ -4,6 +4,12 @@ import { publicPetHref } from "@/lib/public-pet";
 /** Last-resort production origin for server-rendered emails when env is unset. */
 const FALLBACK_PRODUCTION_ORIGIN = "https://staywithmypet.ee";
 
+/**
+ * Supabase Auth allowlists the apex confirmation URL. The live site is served on
+ * www, and apex requests 308 to www while preserving the path, query, and hash.
+ */
+const PRODUCTION_AUTH_CONFIRM_ORIGIN = "https://staywithmypet.ee";
+
 function normalizeOrigin(origin: string): string {
   return origin.trim().replace(/\/$/, "");
 }
@@ -41,6 +47,22 @@ export function getAuthRedirectOrigin(): string {
   }
 
   return FALLBACK_PRODUCTION_ORIGIN;
+}
+
+/**
+ * Email confirmation and password-reset links must use an allowlisted origin.
+ * www confirmation URLs are rejected and fall back to the Site URL homepage.
+ */
+export function canonicalizeProductionAuthConfirmOrigin(origin: string): string {
+  try {
+    const hostname = new URL(origin).hostname;
+    if (hostname === "www.staywithmypet.ee" || hostname === "staywithmypet.ee") {
+      return PRODUCTION_AUTH_CONFIRM_ORIGIN;
+    }
+  } catch {
+    return origin;
+  }
+  return origin;
 }
 
 /**

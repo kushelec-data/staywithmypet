@@ -158,6 +158,12 @@ describe("email confirmation redirect", () => {
     expect(confirm).toContain("resolveConfirmRedirectPath");
     expect(confirm).toContain("createRouteHandlerClient");
     expect(confirm).not.toContain("return redirectTo(url.origin, next)");
+
+    const layout = readSource("src/app/layout.tsx");
+    expect(layout).toContain("AuthHashRecovery");
+    const recovery = readSource("src/components/auth/AuthHashRecovery.tsx");
+    expect(recovery).toContain("implicitConfirmRedirectHref");
+    expect(recovery).toContain("access_token=");
   });
 
   it("sends new Google users with no chosen role to role onboarding", () => {

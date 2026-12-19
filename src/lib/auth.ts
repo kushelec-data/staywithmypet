@@ -1,4 +1,7 @@
-import { getAuthRedirectOrigin as resolveAuthRedirectOrigin } from "@/lib/site-url";
+import {
+  canonicalizeProductionAuthConfirmOrigin,
+  getAuthRedirectOrigin as resolveAuthRedirectOrigin,
+} from "@/lib/site-url";
 import { createClient } from "@/lib/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -20,7 +23,7 @@ export function getAuthCallbackUrl(nextPath: string) {
 
 /** Email confirmation and recovery links (signup confirm, password reset). */
 export function getAuthConfirmUrl(nextPath: string) {
-  const origin = getAuthRedirectOrigin();
+  const origin = canonicalizeProductionAuthConfirmOrigin(getAuthRedirectOrigin());
   return `${origin}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
 }
 
