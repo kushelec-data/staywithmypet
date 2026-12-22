@@ -714,9 +714,10 @@ export const en = {
         "Save your pet's basic details first. After that, photos and videos upload and save automatically.",
       mediaRequiresPet:
         "Save your pet's basic details first. You'll be able to add photos on the next step.",
+      photoPreparing: "Preparing photo…",
       photoUploading: "Uploading…",
       photoSaved: "Saved",
-      photoUploadFailed: "Failed",
+      photoUploadFailed: "Upload failed",
       photoRetry: "Retry",
       needAtLeastOnePhoto: "Please add at least one photo or video.",
       savePetProfile: "Save pet profile",
@@ -739,7 +740,7 @@ export const en = {
       cannotDeleteLastPhoto: "Keep at least one photo on your pet profile.",
       maxFilesError: "You can add up to {max} files.",
       invalidMediaTypeError:
-        "Files must be images (JPEG, PNG, WebP) or videos (MP4, WebM).",
+        "Please choose a JPEG, PNG, WebP, or HEIC photo, or an MP4/WebM video.",
       profilePhoto: "Profile photo",
       profilePhotos: "Profile photos",
       uploadProfilePhoto: "Upload your profile photo",

@@ -3,6 +3,13 @@
 import { PhotoCropModal } from "@/components/media/PhotoCropModal";
 import { PositionedPhoto } from "@/components/media/PositionedPhoto";
 import { isCropSupportedImageFile, validateCropSourceFile } from "@/lib/image-crop";
+import {
+  isLikelyPetImageFile,
+  isLikelyPetVideoFile,
+  normalizePetImageFile,
+  normalizePetVideoFile,
+  PET_PHOTO_ACCEPT,
+} from "@/lib/pet-image-file";
 import { MAX_PET_PHOTOS } from "@/lib/pet-photos";
 import {
   DEFAULT_PHOTO_POSITION,
@@ -100,7 +107,7 @@ function UploadStatusBadge({ status, errorLabel }: { status: UploadStatus; error
         className="absolute inset-x-2 bottom-2 rounded-lg bg-brand-pink/90 px-2 py-1 text-center text-[0.65rem] font-semibold text-white"
         title={errorLabel}
       >
-        {copy.photoUploadFailed}
+        {errorLabel || copy.photoUploadFailed}
       </span>
     );
   }
@@ -141,6 +148,8 @@ export function PetPhotoUpload({
   const [settingPrimaryId, setSettingPrimaryId] = useState<string | null>(null);
   const [pendingUploads, setPendingUploads] = useState<PendingUploadItem[]>([]);
   const [activeUploadCount, setActiveUploadCount] = useState(0);
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
+  const existingPhotoCountRef = useRef(existingPhotos.length);
 
   const uploadMode = resolvePetPhotoUploadMode({
     petId,
@@ -157,6 +166,7 @@ export function PetPhotoUpload({
     disabled ||
     cropSaving ||
     existingPhotoBusy ||
+    preparingPhotos ||
     activeUploadCount > 0 ||
     Boolean(removingExistingId) ||
     Boolean(settingPrimaryId);
@@ -190,6 +200,17 @@ export function PetPhotoUpload({
       cropPathnameRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (existingPhotos.length > existingPhotoCountRef.current) {
+      setPendingUploads((current) => {
+        const saved = current.filter((item) => item.status === "saved");
+        saved.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+        return current.filter((item) => item.status !== "saved");
+      });
+    }
+    existingPhotoCountRef.current = existingPhotos.length;
+  }, [existingPhotos.length]);
 
   useEffect(() => {
     if (!localModeEnabled) {
@@ -243,11 +264,11 @@ export function PetPhotoUpload({
     try {
       await onUploadPhoto(file, position);
       updatePendingUpload(localId, { status: "saved" });
-      window.setTimeout(() => removePendingUpload(localId), 800);
     } catch (err) {
       const message = err instanceof Error ? err.message : copy.photoUploadFailed;
       updatePendingUpload(localId, { status: "failed", error: message });
       setPickError(message);
+      throw err instanceof Error ? err : new Error(message);
     } finally {
       setActiveUploadCount((count) => Math.max(0, count - 1));
     }
@@ -257,7 +278,11 @@ export function PetPhotoUpload({
     const item = pendingUploads.find((entry) => entry.localId === localId);
     if (!item || item.status !== "failed") return;
     removePendingUpload(localId);
-    await uploadFileImmediately(item.file);
+    try {
+      await uploadFileImmediately(item.file);
+    } catch {
+      // Failure state and message are already shown on the pending preview.
+    }
   }
 
   function addLocalFile(file: File, position: PhotoObjectPosition = DEFAULT_PHOTO_POSITION) {
@@ -290,60 +315,71 @@ export function PetPhotoUpload({
     onPendingFilesChange(nextFiles, nextPositions);
   }
 
-  function handleFilesSelected(selected: FileList | null) {
+  async function handleFilesSelected(selected: FileList | null) {
     if (!selected?.length || disabled) return;
     setPickError(null);
+    setPreparingPhotos(true);
 
-    const incoming = Array.from(selected);
-    const videos = incoming.filter((file) => file.type.startsWith("video/"));
-    const images = incoming.filter((file) => isCropSupportedImageFile(file));
-    const unsupported = incoming.filter(
-      (file) => !videos.includes(file) && !images.includes(file),
-    );
+    try {
+      const incoming = Array.from(selected);
+      const videos = incoming.filter((file) => isLikelyPetVideoFile(file));
+      const images = incoming.filter((file) => isLikelyPetImageFile(file));
+      const unsupported = incoming.filter(
+        (file) => !videos.includes(file) && !images.includes(file),
+      );
 
-    if (unsupported.length > 0) {
-      setPickError(copy.invalidMediaTypeError);
-    }
+      if (unsupported.length > 0) {
+        setPickError(copy.invalidMediaTypeError);
+      }
 
-    const slotsLeftNow = MAX_PET_PHOTOS - totalCount;
-    if (slotsLeftNow <= 0) {
-      setPickError(copy.maxFilesError.replace("{max}", String(MAX_PET_PHOTOS)));
+      const slotsLeftNow = MAX_PET_PHOTOS - totalCount;
+      if (slotsLeftNow <= 0) {
+        setPickError(copy.maxFilesError.replace("{max}", String(MAX_PET_PHOTOS)));
+        return;
+      }
+
+      const nextVideos: File[] = [];
+      for (const file of videos.slice(0, slotsLeftNow)) {
+        try {
+          nextVideos.push(await normalizePetVideoFile(file));
+        } catch (err) {
+          setPickError(err instanceof Error ? err.message : copy.invalidMediaTypeError);
+        }
+      }
+
+      const validImages: File[] = [];
+      for (const file of images) {
+        if (nextVideos.length + validImages.length >= slotsLeftNow) break;
+        try {
+          const normalized = await normalizePetImageFile(file);
+          validateCropSourceFile(normalized);
+          validImages.push(normalized);
+        } catch (err) {
+          setPickError(err instanceof Error ? err.message : t.media.openEditorError);
+        }
+      }
+
+      if (immediateSaveEnabled) {
+        for (const video of nextVideos) {
+          void uploadFileImmediately(video).catch(() => undefined);
+        }
+        if (validImages.length > 0) {
+          pendingImagesRef.current = [...pendingImagesRef.current, ...validImages];
+          if (!cropSession) openNextPendingImage();
+        }
+      } else if (localModeEnabled) {
+        for (const video of nextVideos) {
+          addLocalFile(video);
+        }
+        if (validImages.length > 0) {
+          pendingImagesRef.current = [...pendingImagesRef.current, ...validImages];
+          if (!cropSession) openNextPendingImage();
+        }
+      }
+    } finally {
+      setPreparingPhotos(false);
       if (inputRef.current) inputRef.current.value = "";
-      return;
     }
-
-    const nextVideos = videos.slice(0, slotsLeftNow);
-    const validImages: File[] = [];
-
-    for (const file of images) {
-      if (nextVideos.length + validImages.length >= slotsLeftNow) break;
-      try {
-        validateCropSourceFile(file);
-        validImages.push(file);
-      } catch (err) {
-        setPickError(err instanceof Error ? err.message : t.media.openEditorError);
-      }
-    }
-
-    if (immediateSaveEnabled) {
-      for (const video of nextVideos) {
-        void uploadFileImmediately(video);
-      }
-      if (validImages.length > 0) {
-        pendingImagesRef.current = [...pendingImagesRef.current, ...validImages];
-        if (!cropSession) openNextPendingImage();
-      }
-    } else if (localModeEnabled) {
-      for (const video of nextVideos) {
-        addLocalFile(video);
-      }
-      if (validImages.length > 0) {
-        pendingImagesRef.current = [...pendingImagesRef.current, ...validImages];
-        if (!cropSession) openNextPendingImage();
-      }
-    }
-
-    if (inputRef.current) inputRef.current.value = "";
   }
 
   async function removeExisting(photoId: string) {
@@ -448,8 +484,20 @@ export function PetPhotoUpload({
           </p>
         ) : null}
 
+        {preparingPhotos ? (
+          <p className="mt-2 text-xs font-medium text-brand-teal" role="status">
+            {copy.photoPreparing}
+          </p>
+        ) : null}
+
+        {activeUploadCount > 0 ? (
+          <p className="mt-2 text-xs font-medium text-brand-teal" role="status">
+            {copy.photoUploading}
+          </p>
+        ) : null}
+
         {pickError ? (
-          <p className="mt-2 text-xs text-brand-pink" role="alert">
+          <p className="mt-2 rounded-xl border border-brand-pink/30 bg-brand-pink/10 px-3 py-2 text-sm text-brand-pink" role="alert">
             {pickError}
           </p>
         ) : null}
@@ -606,11 +654,11 @@ export function PetPhotoUpload({
             <input
               ref={inputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+              accept={PET_PHOTO_ACCEPT}
               multiple
               disabled={busy}
               className="sr-only"
-              onChange={(e) => handleFilesSelected(e.target.files)}
+              onChange={(e) => void handleFilesSelected(e.target.files)}
             />
           </label>
         ) : null}

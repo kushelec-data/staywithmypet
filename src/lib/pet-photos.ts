@@ -83,6 +83,26 @@ type PetPhotoInsertRow = {
   photo_scale?: number;
 };
 
+function isMissingPetPhotoColumnError(error: { message?: string; code?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /column/i.test(error.message ?? "")
+  );
+}
+
+function legacyPetPhotoRow(row: PetPhotoInsertRow) {
+  return {
+    pet_id: row.pet_id,
+    storage_path: row.storage_path,
+    public_url: row.public_url,
+    alt_text: row.alt_text,
+    sort_order: row.sort_order,
+    is_primary: row.is_primary,
+  };
+}
+
 async function insertPetPhotoRows(
   supabase: SupabaseClient,
   rows: PetPhotoInsertRow[],
@@ -90,7 +110,7 @@ async function insertPetPhotoRows(
   const withPosition = await supabase.from("pet_photos").insert(rows);
   if (!withPosition.error) return;
 
-  if (!/column/i.test(withPosition.error.message)) {
+  if (!isMissingPetPhotoColumnError(withPosition.error)) {
     throw new Error(withPosition.error.message || "Could not save pet photo records.");
   }
 
@@ -100,11 +120,11 @@ async function insertPetPhotoRows(
   const withMediaType = await supabase.from("pet_photos").insert(withoutPosition);
   if (!withMediaType.error) return;
 
-  if (!/column/i.test(withMediaType.error.message)) {
+  if (!isMissingPetPhotoColumnError(withMediaType.error)) {
     throw new Error(withMediaType.error.message || "Could not save pet photo records.");
   }
 
-  const fallbackRows = withoutPosition.map(({ media_type: _m, ...rest }) => rest);
+  const fallbackRows = withoutPosition.map(legacyPetPhotoRow);
   const { error: insertError } = await supabase.from("pet_photos").insert(fallbackRows);
   if (insertError) {
     throw new Error(insertError.message || "Could not save pet photo records.");
@@ -346,14 +366,14 @@ export async function fetchPetPhotosForOwner(
     .eq("pet_id", petId)
     .order("sort_order", { ascending: true });
 
-  if (withMedia.error && /column/i.test(withMedia.error.message)) {
+  if (withMedia.error && isMissingPetPhotoColumnError(withMedia.error)) {
     const fallback = await supabase
       .from("pet_photos")
       .select("id, public_url, storage_path, sort_order, is_primary, media_type")
       .eq("pet_id", petId)
       .order("sort_order", { ascending: true });
 
-    if (fallback.error && /column/i.test(fallback.error.message)) {
+    if (fallback.error && isMissingPetPhotoColumnError(fallback.error)) {
       const legacy = await supabase
         .from("pet_photos")
         .select("id, public_url, storage_path, sort_order, is_primary")
@@ -465,8 +485,8 @@ export async function replacePetPhotoImage(
     .eq("id", photoId)
     .eq("pet_id", petId);
 
-  if (updateError && /column/i.test(updateError.message)) {
-    const { error: fallbackError } = await supabase
+  if (updateError && isMissingPetPhotoColumnError(updateError)) {
+    const withoutPosition = await supabase
       .from("pet_photos")
       .update({
         storage_path: storagePath,
@@ -475,8 +495,20 @@ export async function replacePetPhotoImage(
       })
       .eq("id", photoId)
       .eq("pet_id", petId);
-    if (fallbackError) {
-      throw new Error(fallbackError.message || "Could not update pet photo.");
+    if (withoutPosition.error && isMissingPetPhotoColumnError(withoutPosition.error)) {
+      const { error: fallbackError } = await supabase
+        .from("pet_photos")
+        .update({
+          storage_path: storagePath,
+          public_url: publicUrl,
+        })
+        .eq("id", photoId)
+        .eq("pet_id", petId);
+      if (fallbackError) {
+        throw new Error(fallbackError.message || "Could not update pet photo.");
+      }
+    } else if (withoutPosition.error) {
+      throw new Error(withoutPosition.error.message || "Could not update pet photo.");
     }
   } else if (updateError) {
     throw new Error(updateError.message || "Could not update pet photo.");

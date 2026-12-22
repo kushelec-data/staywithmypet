@@ -716,9 +716,10 @@ export const et = {
         "Salvesta esmalt lemmiku põhiandmed. Seejärel laaditakse fotod ja videod automaatselt üles.",
       mediaRequiresPet:
         "Salvesta esmalt lemmiku põhiandmed. Fotosid saad lisada järgmisel sammul.",
+      photoPreparing: "Valmistan fotot ette…",
       photoUploading: "Laadin üles…",
       photoSaved: "Salvestatud",
-      photoUploadFailed: "Ebaõnnestus",
+      photoUploadFailed: "Üleslaadimine ebaõnnestus",
       photoRetry: "Proovi uuesti",
       needAtLeastOnePhoto: "Lisa vähemalt üks foto või video.",
       savePetProfile: "Salvesta lemmiku profiil",
@@ -741,7 +742,7 @@ export const et = {
       cannotDeleteLastPhoto: "Lemmiku profiilil peab olema vähemalt üks foto.",
       maxFilesError: "Saad lisada kuni {max} faili.",
       invalidMediaTypeError:
-        "Failid peavad olema pildid (JPEG, PNG, WebP) või videod (MP4, WebM).",
+        "Palun vali JPEG-, PNG-, WebP- või HEIC-foto või MP4/WebM-video.",
       profilePhoto: "Profiilifoto",
       profilePhotos: "Profiilifotod",
       uploadProfilePhoto: "Laadi üles oma profiilipilt",

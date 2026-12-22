@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { buildSecurityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["heic2any"],
   async headers() {
     return [
       {
