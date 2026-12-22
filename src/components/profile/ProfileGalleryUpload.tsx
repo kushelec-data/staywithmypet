@@ -19,6 +19,7 @@ import {
   uploadProfileGalleryPhoto,
 } from "@/lib/profile-gallery";
 import { logAvatarUploadFailure } from "@/lib/profile-avatar";
+import { clonePickedFiles, isPickedFileReadError } from "@/lib/picked-file";
 import { useLanguage } from "@/context/LanguageContext";
 import { createClient } from "@/lib/supabase";
 import type { ProfileRow } from "@/lib/profile-utils";
@@ -106,30 +107,39 @@ export function ProfileGalleryUpload({
     }
   }
 
-  function queueUploads(fileList: FileList | null) {
+  async function queueUploads(fileList: FileList | null) {
     if (!editable || !fileList?.length || slotsLeft <= 0) return;
     setError(null);
 
-    const files = Array.from(fileList).slice(0, slotsLeft);
-    const validFiles: File[] = [];
-
-    for (const file of files) {
-      try {
-        validateCropSourceFile(file);
-        validFiles.push(file);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.media.openEditorError);
-      }
-    }
-
-    if (validFiles.length === 0) {
+    try {
+      const files = await clonePickedFiles(Array.from(fileList).slice(0, slotsLeft));
       if (inputRef.current) inputRef.current.value = "";
-      return;
-    }
+      const validFiles: File[] = [];
 
-    pendingUploadsRef.current = [...pendingUploadsRef.current, ...validFiles];
-    if (!cropSession) {
-      openNextPendingUpload();
+      for (const file of files) {
+        try {
+          validateCropSourceFile(file);
+          validFiles.push(file);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : t.media.openEditorError);
+        }
+      }
+
+      if (validFiles.length === 0) return;
+
+      pendingUploadsRef.current = [...pendingUploadsRef.current, ...validFiles];
+      if (!cropSession) {
+        openNextPendingUpload();
+      }
+    } catch (err) {
+      setError(
+        isPickedFileReadError(err)
+          ? t.media.photoReadError
+          : err instanceof Error
+            ? err.message
+            : t.media.openEditorError,
+      );
+      if (inputRef.current) inputRef.current.value = "";
     }
   }
 
@@ -296,7 +306,7 @@ export function ProfileGalleryUpload({
               multiple
               className="sr-only"
               disabled={disabled || busy || slotsLeft <= 0}
-              onChange={(e) => queueUploads(e.target.files)}
+              onChange={(e) => void queueUploads(e.target.files)}
             />
 
             {slotsLeft > 0 ? (

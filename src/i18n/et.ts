@@ -718,6 +718,9 @@ export const et = {
         "Salvesta esmalt lemmiku põhiandmed. Fotosid saad lisada järgmisel sammul.",
       photoPreparing: "Valmistan fotot ette…",
       photoUploading: "Laadin üles…",
+      photoUploadProgress: "Laadin üles fotot {current}/{total}…",
+      photoReadError:
+        "Seda fotot ei õnnestunud telefonist lugeda. Palun vali foto uuesti.",
       photoSaved: "Salvestatud",
       photoUploadFailed: "Üleslaadimine ebaõnnestus",
       photoRetry: "Proovi uuesti",
@@ -1728,6 +1731,8 @@ export const et = {
     photoOf: "foto {n} / {total}",
     editPhoto: "Muuda fotot",
     openEditorError: "Fotoredaktorit ei õnnestunud avada.",
+    photoReadError:
+      "Seda fotot ei õnnestunud telefonist lugeda. Palun vali foto uuesti.",
     savePhotoError: "Foto salvestamine ebaõnnestus.",
     saveCroppedError: "Kärbitud foto salvestamine ebaõnnestus.",
     uploadAvatarError: "Profiilipildi üleslaadimine ebaõnnestus.",

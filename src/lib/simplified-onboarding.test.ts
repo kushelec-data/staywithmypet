@@ -21,6 +21,7 @@ import {
   isParentPetPubliclyListed,
   isQuickSetupComplete,
   isSimplifiedOnboardingEnabled,
+  hasVisibleProfilePhoto,
   isStoredProfilePhoto,
   missingEssentialFields,
   needsMandatoryPhotoGate,
@@ -253,6 +254,13 @@ describe("quick setup completion", () => {
     expect(isStoredProfilePhoto("user-1", PHOTO)).toBe(true);
     expect(isStoredProfilePhoto("user-1", "https://lh3.googleusercontent.com/a/photo")).toBe(false);
     expect(isStoredProfilePhoto("user-2", PHOTO)).toBe(false);
+  });
+
+  it("treats a visible Google profile photo as present for Essential Setup", () => {
+    expect(hasVisibleProfilePhoto("user-1", "https://lh3.googleusercontent.com/a/photo")).toBe(true);
+    expect(hasVisibleProfilePhoto("user-1", PHOTO)).toBe(true);
+    expect(hasVisibleProfilePhoto("user-1", null)).toBe(false);
+    expect(isStoredProfilePhoto("user-1", "https://lh3.googleusercontent.com/a/photo")).toBe(false);
   });
 });
 

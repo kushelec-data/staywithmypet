@@ -10,8 +10,8 @@ import {
   friendListingInput,
   isParentPetPubliclyListed,
   isSimplifiedOnboardingEnabled,
+  hasVisibleProfilePhoto,
   isStoredPetPhotoUrl,
-  isStoredProfilePhoto,
   missingEssentialFields,
   needsOnboardingChoice,
   ONBOARDING_PATH,
@@ -126,7 +126,7 @@ export function EssentialSetupCard({
   const petSnapshots = loadedPets ?? [];
   const missing = missingEssentialFields(mode, {
     displayName: profile.display_name ?? "",
-    hasPhoto: isStoredProfilePhoto(userId, profile.avatar_url),
+    hasPhoto: hasVisibleProfilePhoto(userId, profile.avatar_url),
     hasLocation: hasSavedProfileLocation(profile),
     petTypes: friend.petTypes.length,
     careServices: friend.careServices.length,

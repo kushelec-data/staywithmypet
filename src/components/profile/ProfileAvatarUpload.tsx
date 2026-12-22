@@ -14,6 +14,7 @@ import {
 } from "@/lib/photo-position";
 import { resolveSanitizedAvatarUrl } from "@/lib/profile-avatar-display";
 import { uploadProfileAvatar, logAvatarUploadFailure } from "@/lib/profile-avatar";
+import { clonePickedFile, isPickedFileReadError } from "@/lib/picked-file";
 import { useLanguage } from "@/context/LanguageContext";
 import { createClient } from "@/lib/supabase";
 import type { ProfileRow } from "@/lib/profile-utils";
@@ -78,9 +79,22 @@ export function ProfileAvatarUpload({
     }
   }
 
-  function handleFileSelected(file: File | undefined) {
+  async function handleFileSelected(file: File | undefined) {
     if (!file || !editable || disabled || uploading) return;
-    openCrop(file);
+    try {
+      const cloned = await clonePickedFile(file);
+      if (inputRef.current) inputRef.current.value = "";
+      openCrop(cloned);
+    } catch (err) {
+      setError(
+        isPickedFileReadError(err)
+          ? t.media.photoReadError
+          : err instanceof Error
+            ? err.message
+            : t.media.openEditorError,
+      );
+      if (inputRef.current) inputRef.current.value = "";
+    }
   }
 
   async function saveCroppedPhoto({ file, position }: PhotoCropSaveResult) {
@@ -152,7 +166,7 @@ export function ProfileAvatarUpload({
                 accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 className="sr-only"
                 disabled={disabled || uploading}
-                onChange={(e) => handleFileSelected(e.target.files?.[0])}
+                onChange={(e) => void handleFileSelected(e.target.files?.[0])}
               />
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button

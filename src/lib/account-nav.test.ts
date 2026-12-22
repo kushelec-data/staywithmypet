@@ -35,6 +35,17 @@ describe("mobileNavStripItemsForActiveMode", () => {
   });
 });
 
+describe("mobile dashboard menu My Pets", () => {
+  it("adds My Pets to the Pet Parent mobile account menu only", () => {
+    const menu = readSource("src/components/navbar/NavbarUserMenu.tsx");
+    expect(menu).toContain('href: "/pets"');
+    expect(menu).toContain("t.account.nav.myPets");
+    expect(menu).toContain('variant !== "mobile" || activeMode !== "pet_parent"');
+    expect(readSource("src/i18n/en.ts")).toContain('myPets: "My pets"');
+    expect(readSource("src/i18n/et.ts")).toContain('myPets: "Minu lemmikud"');
+  });
+});
+
 describe("mobileAccountMenuSecondaryItemsForActiveMode", () => {
   it("returns calendar, membership, and change password for both modes", () => {
     for (const mode of ["pet_parent", "pet_friend"] as const) {

@@ -20,6 +20,7 @@ import {
 } from "@/lib/photo-position";
 import { useLanguage } from "@/context/LanguageContext";
 import { resolvePetPhotoUploadMode } from "@/lib/pet-photo-upload-mode";
+import { clonePickedFiles, isPickedFileReadError } from "@/lib/picked-file";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -154,6 +155,9 @@ export function PetPhotoUpload({
   const [pendingUploads, setPendingUploads] = useState<PendingUploadItem[]>([]);
   const [activeUploadCount, setActiveUploadCount] = useState(0);
   const [preparingPhotos, setPreparingPhotos] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(
+    null,
+  );
   const existingPhotoCountRef = useRef(existingPhotos.length);
 
   const uploadMode = resolvePetPhotoUploadMode({
@@ -348,13 +352,16 @@ export function PetPhotoUpload({
     }
     if (handlingFilesRef.current) return;
 
-    const incoming = Array.from(selected);
-    if (inputRef.current) inputRef.current.value = "";
+    const picked = Array.from(selected);
     handlingFilesRef.current = true;
     setPickError(null);
     setPreparingPhotos(true);
+    setUploadProgress(null);
 
     try {
+      const incoming = await clonePickedFiles(picked);
+      if (inputRef.current) inputRef.current.value = "";
+
       const videos = incoming.filter((file) => isLikelyPetVideoFile(file));
       const images = incoming.filter((file) => isLikelyPetImageFile(file));
       const unsupported = incoming.filter(
@@ -398,7 +405,11 @@ export function PetPhotoUpload({
       }
 
       if (immediateSaveEnabled) {
+        const uploadTotal = nextVideos.length + validImages.length;
+        let uploadIndex = 0;
         for (const video of nextVideos) {
+          uploadIndex += 1;
+          setUploadProgress({ current: uploadIndex, total: uploadTotal });
           try {
             await uploadFileImmediately(video);
           } catch {
@@ -406,6 +417,8 @@ export function PetPhotoUpload({
           }
         }
         for (const image of validImages) {
+          uploadIndex += 1;
+          setUploadProgress({ current: uploadIndex, total: uploadTotal });
           try {
             const prepared = await compressPetImageForStorage(image);
             await uploadFileImmediately(prepared);
@@ -422,9 +435,18 @@ export function PetPhotoUpload({
           if (!cropSession) openNextPendingImage();
         }
       }
+    } catch (err) {
+      setPickError(
+        isPickedFileReadError(err)
+          ? copy.photoReadError
+          : err instanceof Error
+            ? err.message
+            : copy.photoReadError,
+      );
     } finally {
       handlingFilesRef.current = false;
       setPreparingPhotos(false);
+      setUploadProgress(null);
       if (inputRef.current) inputRef.current.value = "";
     }
   }
@@ -539,9 +561,13 @@ export function PetPhotoUpload({
           </p>
         ) : null}
 
-        {activeUploadCount > 0 ? (
+        {activeUploadCount > 0 || uploadProgress ? (
           <p className="mt-2 text-xs font-medium text-brand-teal" role="status">
-            {copy.photoUploading}
+            {uploadProgress && uploadProgress.total > 1
+              ? copy.photoUploadProgress
+                  .replace("{current}", String(uploadProgress.current))
+                  .replace("{total}", String(uploadProgress.total))
+              : copy.photoUploading}
           </p>
         ) : null}
 

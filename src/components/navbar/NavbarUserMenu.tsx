@@ -65,6 +65,17 @@ export function NavbarUserMenu({
   });
   const activeMode = profile ? resolveActiveMode(profile.role, profile.active_mode) : null;
   const secondaryMenuLinks = mobileAccountMenuSecondaryItemsForActiveMode(activeMode);
+  const mobileMenuLinks = (() => {
+    if (variant !== "mobile" || activeMode !== "pet_parent") return menuLinks;
+    const petsLink = { href: "/pets", label: t.account.nav.myPets };
+    const matchesIndex = menuLinks.findIndex((link) => link.href === "/matches");
+    if (matchesIndex === -1) return [petsLink, ...menuLinks];
+    return [
+      ...menuLinks.slice(0, matchesIndex + 1),
+      petsLink,
+      ...menuLinks.slice(matchesIndex + 1),
+    ];
+  })();
 
   useEffect(() => {
     if (!open) return;
@@ -88,7 +99,7 @@ export function NavbarUserMenu({
 
     return (
       <ul className="min-w-0 max-w-full space-y-0.5">
-        {menuLinks.map((link) => {
+        {mobileMenuLinks.map((link) => {
           const Icon = accountSidebarIconForHref(link.href);
           const active = isNavLinkActive(pathname, link.href);
           return (

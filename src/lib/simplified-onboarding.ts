@@ -1,6 +1,7 @@
 import { isPetMarketplaceMinimumEligible } from "@/lib/profile-marketplace-eligibility";
 import type { ProfileRequiredFieldId } from "@/lib/profile-required-fields";
 import { avatarPublicUrlStoragePath } from "@/lib/profile-avatar";
+import { resolveSanitizedAvatarUrl } from "@/lib/profile-avatar-display";
 import {
   isPetFriendFindCareListingEligible,
   type PetFriendFindCareListingInput,
@@ -179,6 +180,14 @@ export function isStoredProfilePhoto(
   if (!path) return false;
   const ownerId = path.split("/")[0]?.trim();
   return ownerId === userId;
+}
+
+/** True when the profile photo is visible on the member's own profile. */
+export function hasVisibleProfilePhoto(
+  userId: string,
+  avatarUrl: string | null | undefined,
+): boolean {
+  return Boolean(resolveSanitizedAvatarUrl(userId, avatarUrl));
 }
 
 export function isStoredPetPhotoUrl(url: string | null | undefined): boolean {

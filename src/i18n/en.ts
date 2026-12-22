@@ -716,6 +716,9 @@ export const en = {
         "Save your pet's basic details first. You'll be able to add photos on the next step.",
       photoPreparing: "Preparing photo…",
       photoUploading: "Uploading…",
+      photoUploadProgress: "Uploading photo {current} of {total}…",
+      photoReadError:
+        "That photo could not be read from your phone. Please choose the photo again.",
       photoSaved: "Saved",
       photoUploadFailed: "Upload failed",
       photoRetry: "Retry",
@@ -1720,6 +1723,8 @@ export const en = {
     photoOf: "photo {n} of {total}",
     editPhoto: "Edit photo",
     openEditorError: "Could not open photo editor.",
+    photoReadError:
+      "That photo could not be read from your phone. Please choose the photo again.",
     savePhotoError: "Could not save photo.",
     saveCroppedError: "Could not save cropped photo.",
     uploadAvatarError: "Could not upload profile photo.",
