@@ -4,6 +4,7 @@ import { PhotoCropModal } from "@/components/media/PhotoCropModal";
 import { PositionedPhoto } from "@/components/media/PositionedPhoto";
 import { isCropSupportedImageFile, validateCropSourceFile } from "@/lib/image-crop";
 import {
+  compressPetImageForStorage,
   isLikelyPetImageFile,
   isLikelyPetVideoFile,
   normalizePetImageFile,
@@ -140,6 +141,10 @@ export function PetPhotoUpload({
   const inputRef = useRef<HTMLInputElement>(null);
   const pendingImagesRef = useRef<File[]>([]);
   const cropPathnameRef = useRef<string | null>(null);
+  const handlingFilesRef = useRef(false);
+  const handleFilesSelectedRef = useRef<(selected: FileList | null) => Promise<void>>(
+    async () => undefined,
+  );
   const [localPreviews, setLocalPreviews] = useState<string[]>([]);
   const [pickError, setPickError] = useState<string | null>(null);
   const [cropSession, setCropSession] = useState<CropSession>(null);
@@ -198,6 +203,26 @@ export function PetPhotoUpload({
     return () => {
       pendingImagesRef.current = [];
       cropPathnameRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const recoverSelectedFiles = () => {
+      const input = inputRef.current;
+      if (!input?.files?.length) return;
+      void handleFilesSelectedRef.current(input.files);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") recoverSelectedFiles();
+    };
+
+    window.addEventListener("focus", recoverSelectedFiles);
+    window.addEventListener("pageshow", recoverSelectedFiles);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", recoverSelectedFiles);
+      window.removeEventListener("pageshow", recoverSelectedFiles);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
@@ -316,12 +341,20 @@ export function PetPhotoUpload({
   }
 
   async function handleFilesSelected(selected: FileList | null) {
-    if (!selected?.length || disabled) return;
+    if (!selected?.length) return;
+    if (disabled) {
+      setPickError(uploadDisabledMessage ?? copy.photoUploadFailed);
+      return;
+    }
+    if (handlingFilesRef.current) return;
+
+    const incoming = Array.from(selected);
+    if (inputRef.current) inputRef.current.value = "";
+    handlingFilesRef.current = true;
     setPickError(null);
     setPreparingPhotos(true);
 
     try {
-      const incoming = Array.from(selected);
       const videos = incoming.filter((file) => isLikelyPetVideoFile(file));
       const images = incoming.filter((file) => isLikelyPetImageFile(file));
       const unsupported = incoming.filter(
@@ -359,13 +392,26 @@ export function PetPhotoUpload({
         }
       }
 
+      if (nextVideos.length === 0 && validImages.length === 0) {
+        setPickError((current) => current ?? copy.invalidMediaTypeError);
+        return;
+      }
+
       if (immediateSaveEnabled) {
         for (const video of nextVideos) {
-          void uploadFileImmediately(video).catch(() => undefined);
+          try {
+            await uploadFileImmediately(video);
+          } catch {
+            // Failure state and message are already shown on the pending preview.
+          }
         }
-        if (validImages.length > 0) {
-          pendingImagesRef.current = [...pendingImagesRef.current, ...validImages];
-          if (!cropSession) openNextPendingImage();
+        for (const image of validImages) {
+          try {
+            const prepared = await compressPetImageForStorage(image);
+            await uploadFileImmediately(prepared);
+          } catch (err) {
+            setPickError(err instanceof Error ? err.message : copy.photoUploadFailed);
+          }
         }
       } else if (localModeEnabled) {
         for (const video of nextVideos) {
@@ -377,10 +423,13 @@ export function PetPhotoUpload({
         }
       }
     } finally {
+      handlingFilesRef.current = false;
       setPreparingPhotos(false);
       if (inputRef.current) inputRef.current.value = "";
     }
   }
+
+  handleFilesSelectedRef.current = handleFilesSelected;
 
   async function removeExisting(photoId: string) {
     if (!onRemoveExistingPhoto || disabled || existingPhotoBusy || removingExistingId) return;
@@ -645,7 +694,7 @@ export function PetPhotoUpload({
 
         {slotsLeft > 0 ? (
           <label
-            className={`mt-3 flex min-h-[120px] flex-col items-center justify-center rounded-2xl border border-dashed border-black/10 bg-mint/20 px-4 py-6 text-center transition-colors ${
+            className={`relative mt-3 flex min-h-[120px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed border-black/10 bg-mint/20 px-4 py-6 text-center transition-colors ${
               busy ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-mint/35"
             }`}
           >
@@ -657,8 +706,9 @@ export function PetPhotoUpload({
               accept={PET_PHOTO_ACCEPT}
               multiple
               disabled={busy}
-              className="sr-only"
+              className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
               onChange={(e) => void handleFilesSelected(e.target.files)}
+              onInput={(e) => void handleFilesSelected(e.currentTarget.files)}
             />
           </label>
         ) : null}

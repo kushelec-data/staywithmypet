@@ -14,8 +14,8 @@ describe("PhotoCropModal lifecycle (source regression)", () => {
   });
 
   it("uses showModal instead of non-modal show()", () => {
-    expect(MODAL_SOURCE).toMatch(/dialog\.showModal\(\)/);
-    expect(MODAL_SOURCE).not.toMatch(/dialog\.show\(\)/);
+    expect(MODAL_SOURCE).toMatch(/\.showModal\(\)/);
+    expect(MODAL_SOURCE).not.toMatch(/\.show\(\)/);
   });
 
   it("closes dialog in effect cleanup before unmounting portal", () => {

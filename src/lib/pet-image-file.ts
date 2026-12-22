@@ -1,5 +1,6 @@
 import {
   CROP_MAX_INPUT_BYTES,
+  CROP_MAX_OUTPUT_BYTES,
   compressImageForUpload,
   cropOutputMimeType,
 } from "@/lib/image-crop";
@@ -189,6 +190,30 @@ async function compressIfNeeded(file: File): Promise<File> {
     return new File([blob], `${base}.${ext}`, { type: mime });
   } finally {
     loaded.revoke();
+  }
+}
+
+export async function compressPetImageForStorage(file: File): Promise<File> {
+  const allowed =
+    file.type === JPEG_MIME || file.type === PNG_MIME || file.type === WEBP_MIME;
+  if (allowed && file.size <= CROP_MAX_OUTPUT_BYTES) {
+    return file;
+  }
+
+  try {
+    const loaded = await loadImageFromFile(file);
+    try {
+      const mime = cropOutputMimeType(file.type);
+      const blob = await compressImageForUpload(loaded.image, mime, CROP_MAX_OUTPUT_BYTES);
+      const outputMime = blob.type === PNG_MIME || blob.type === WEBP_MIME ? blob.type : JPEG_MIME;
+      const ext = outputMime === PNG_MIME ? "png" : outputMime === WEBP_MIME ? "webp" : "jpg";
+      const base = file.name.replace(/\.[^.]+$/, "") || "photo";
+      return new File([blob], `${base}.${ext}`, { type: outputMime });
+    } finally {
+      loaded.revoke();
+    }
+  } catch {
+    throw new Error("Photo could not be loaded. Please try another image.");
   }
 }
 

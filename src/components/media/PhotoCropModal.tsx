@@ -123,8 +123,33 @@ export function PhotoCropModal({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || !mounted || !open) return;
-    if (!dialog.open) dialog.showModal();
+
+    const ensureOpen = () => {
+      const current = dialogRef.current;
+      if (!current || current.open) return;
+      try {
+        current.showModal();
+      } catch {
+        window.setTimeout(() => {
+          const retry = dialogRef.current;
+          if (!retry || retry.open) return;
+          try {
+            retry.showModal();
+          } catch {
+            retry.setAttribute("open", "");
+          }
+        }, 50);
+      }
+    };
+
+    ensureOpen();
+    window.addEventListener("focus", ensureOpen);
+    window.addEventListener("pageshow", ensureOpen);
+    document.addEventListener("visibilitychange", ensureOpen);
     return () => {
+      window.removeEventListener("focus", ensureOpen);
+      window.removeEventListener("pageshow", ensureOpen);
+      document.removeEventListener("visibilitychange", ensureOpen);
       if (dialog.open) dialog.close();
     };
   }, [open, mounted]);
