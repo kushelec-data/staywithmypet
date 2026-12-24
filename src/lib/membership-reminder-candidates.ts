@@ -70,12 +70,12 @@ async function selectReminderRows(
 
   const extended = await run(MEMBERSHIP_REMINDER_EXTENDED_SELECT);
   if (!extended.error) {
-    return { rows: (extended.data ?? []) as MembershipQueryRow[], error: null };
+    return { rows: (extended.data ?? []) as unknown as MembershipQueryRow[], error: null };
   }
   if (isPostgrestError(extended.error) && isMissingColumnError(extended.error)) {
     const core = await run(MEMBERSHIP_REMINDER_CORE_SELECT);
     if (core.error) return { rows: [], error: core.error.message };
-    return { rows: (core.data ?? []) as MembershipQueryRow[], error: null };
+    return { rows: (core.data ?? []) as unknown as MembershipQueryRow[], error: null };
   }
   return { rows: [], error: extended.error.message };
 }
