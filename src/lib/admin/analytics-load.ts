@@ -1,5 +1,6 @@
 import { loadAdminCatalog, loadActivityEventsInRange } from "@/lib/admin/queries";
 import { buildAdminUserRows, buildRelationshipRows, funnelCounts } from "@/lib/admin/aggregates";
+import { isInternalTestAccountEmail } from "@/lib/internal-accounts";
 import {
   dauStats,
   dailyOverviewRows,
@@ -29,8 +30,13 @@ export async function buildAnalyticsDashboardDto(opts: {
   const catalog = await loadAdminCatalog();
   if (!catalog) return null;
   const activity = await loadActivityEventsInRange();
+  const testAccountIds = new Set(
+    catalog.authUsers.filter((user) => isInternalTestAccountEmail(user.email)).map((user) => user.id),
+  );
   const facts: AnalyticsCanonicalFacts = {
-    signups: catalog.profiles.map((p) => ({ id: p.id, created_at: p.created_at })),
+    signups: catalog.profiles
+      .filter((profile) => !testAccountIds.has(profile.id))
+      .map((p) => ({ id: p.id, created_at: p.created_at })),
     requests: catalog.requests,
     messages: catalog.messages,
     bookings: catalog.bookings,
@@ -42,8 +48,11 @@ export async function buildAnalyticsDashboardDto(opts: {
   const window = resolveAnalyticsWindow(opts.range, opts.now ?? new Date());
   const current = kpiTotals(facts, window.start, window.end);
   const previous = kpiTotals(facts, window.previousStart, window.previousEnd);
-  const users = buildAdminUserRows(catalog);
-  const funnelBase = funnelCounts(users, catalog.authUsers).map((step) => ({
+  const users = buildAdminUserRows(catalog).filter((row) => !testAccountIds.has(row.id));
+  const funnelBase = funnelCounts(
+    users,
+    catalog.authUsers.filter((user) => !testAccountIds.has(user.id)),
+  ).map((step) => ({
     ...step,
     step:
       step.step === "Request"
@@ -60,15 +69,17 @@ export async function buildAnalyticsDashboardDto(opts: {
   const names = new Map(catalog.profiles.map((p) => [p.id, p.display_name]));
   const emails = new Map(catalog.authUsers.map((u) => [u.id, u.email]));
   const pets = new Map(catalog.pets.map((p) => [p.id, p.name]));
-  const leaderboard = userLeaderboard(facts, window.start, window.end).map((row) => {
-    const profile = catalog.profiles.find((p) => p.id === row.userId);
-    return {
-      ...row,
-      name: profile?.display_name ?? row.userId,
-      email: emails.get(row.userId) ?? null,
-      role: profile?.role ?? "—",
-    };
-  });
+  const leaderboard = userLeaderboard(facts, window.start, window.end)
+    .filter((row) => !testAccountIds.has(row.userId))
+    .map((row) => {
+      const profile = catalog.profiles.find((p) => p.id === row.userId);
+      return {
+        ...row,
+        name: profile?.display_name ?? row.userId,
+        email: emails.get(row.userId) ?? null,
+        role: profile?.role ?? "—",
+      };
+    });
   const relationships = buildRelationshipRows(catalog)
     .filter((r) => r.lastInteraction && r.lastInteraction >= window.start.toISOString())
     .slice(0, 20);

@@ -23,6 +23,7 @@ import { interpretSendMailInfo, classifySmtpFailure, sanitizeSmtpLogValue } from
 import { deliveryStatusFromSmtpOutcome } from "@/lib/outgoing-email/status";
 import { readSmtpConfig, transactionalEmailFrom } from "@/lib/smtp-config";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { shouldBlockAutomatedCustomerSend } from "@/lib/internal-accounts";
 import { isMissingColumnError, isMissingRelationError } from "@/lib/supabase-errors";
 
 export type { EmailEventType, EmailTemplateContext } from "@/lib/emails";
@@ -50,7 +51,8 @@ export type SendTransactionalEmailResult = {
     | "send_failed"
     | "scheduled"
     | "review_submitted"
-    | "stale_booking";
+    | "stale_booking"
+    | "internal_address";
 };
 
 type EmailEventLogMeta = {
@@ -544,6 +546,12 @@ export async function sendTransactionalEmail(
     return result;
   }
 
+  if (shouldBlockAutomatedCustomerSend({ email: to, eventType: input.eventType })) {
+    const result = { sent: false, skipped: true, reason: "internal_address" as const };
+    logEmailEventSendResult(input.eventType, logMeta, result);
+    return result;
+  }
+
   const locale = await resolveEmailLocale(input.userId, input.context?.locale);
   const template = buildEmailTemplate(input.eventType, input.context ?? {}, locale);
 
@@ -617,6 +625,12 @@ async function sendScheduledRow(
   logEmailEventRecipient(input.eventType, { ...logMeta, email: to });
   if (!to) {
     const result = { sent: false, skipped: true, reason: "no_email" as const };
+    logEmailEventSendResult(input.eventType, logMeta, result);
+    return result;
+  }
+
+  if (shouldBlockAutomatedCustomerSend({ email: to, eventType: input.eventType })) {
+    const result = { sent: false, skipped: true, reason: "internal_address" as const };
     logEmailEventSendResult(input.eventType, logMeta, result);
     return result;
   }

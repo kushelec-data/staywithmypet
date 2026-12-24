@@ -5,6 +5,7 @@ import { campaignLanguageFromPreferredLocale, storedCampaignRecipientLanguage, t
 import { trackedLinksFromTemplateConfig } from "@/lib/email-campaigns/events";
 import { mergeSeptemberTemplateConfig } from "@/lib/email-campaigns/template-config";
 import { classifyCampaignRecipientDelivery, hasMarketingEmailConsent, normalizeMarketingEmail } from "@/lib/email-campaigns/marketing-consent";
+import { isInternalTestAccountEmail } from "@/lib/internal-accounts";
 import {
   deriveBulkCampaignStatus,
   isSendLeaseActive,
@@ -101,7 +102,7 @@ export async function listRegisteredCampaignAudience(): Promise<{
     const batch = data.users ?? [];
     for (const user of batch) {
       const email = user.email?.trim().toLowerCase();
-      if (!email) continue;
+      if (!email || isInternalTestAccountEmail(email)) continue;
       const bannedUntil = (user as { banned_until?: string | null }).banned_until;
       if (bannedUntil && Date.parse(bannedUntil) > Date.now()) continue;
       const meta = user.user_metadata as Record<string, unknown> | undefined;

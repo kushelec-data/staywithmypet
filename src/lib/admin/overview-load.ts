@@ -1,5 +1,6 @@
 import { loadAdminCatalog, loadActivityEventsInRange } from "@/lib/admin/queries";
 import { buildAdminUserRows } from "@/lib/admin/aggregates";
+import { isInternalTestAccountEmail } from "@/lib/internal-accounts";
 import {
   dailySeries,
   enumerateBuckets,
@@ -80,11 +81,16 @@ export async function buildOverviewDashboardDto(opts: {
   if (!catalog) return null;
 
   const window = resolveAnalyticsWindow(opts.range, now);
+  const testAccountIds = new Set(
+    catalog.authUsers.filter((user) => isInternalTestAccountEmail(user.email)).map((user) => user.id),
+  );
   const facts: AnalyticsCanonicalFacts = {
-    signups: catalog.profiles.map((p) => ({
-      id: p.id,
-      created_at: catalog.authUsers.find((u) => u.id === p.id)?.createdAt ?? p.created_at,
-    })),
+    signups: catalog.profiles
+      .filter((p) => !testAccountIds.has(p.id))
+      .map((p) => ({
+        id: p.id,
+        created_at: catalog.authUsers.find((u) => u.id === p.id)?.createdAt ?? p.created_at,
+      })),
     requests: catalog.requests,
     messages: catalog.messages,
     bookings: catalog.bookings,
@@ -95,7 +101,8 @@ export async function buildOverviewDashboardDto(opts: {
   };
   const current = kpiTotals(facts, window.start, window.end);
   const previous = kpiTotals(facts, window.previousStart, window.previousEnd);
-  const users = buildAdminUserRows(catalog);
+  const users = buildAdminUserRows(catalog).filter((row) => !testAccountIds.has(row.id));
+  const customerAuthUsers = catalog.authUsers.filter((user) => !testAccountIds.has(user.id));
   const names = new Map(catalog.profiles.map((p) => [p.id, p.display_name]));
   const emails = new Map(catalog.authUsers.map((u) => [u.id, u.email]));
   const membership = membershipSnapshot(catalog.memberships, window.start, window.end, now);
@@ -212,7 +219,7 @@ export async function buildOverviewDashboardDto(opts: {
       names,
       emails,
     ),
-    funnel: compactSignupFunnel(users, catalog.authUsers),
+    funnel: compactSignupFunnel(users, customerAuthUsers),
     pairFunnel: marketplacePairFunnel(catalog),
     health: marketplaceHealthCounts({
       rows: users,

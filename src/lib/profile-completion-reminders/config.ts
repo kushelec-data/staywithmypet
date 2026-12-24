@@ -1,3 +1,4 @@
+import { isExcludedFromAutomatedCustomerEmail } from "@/lib/internal-accounts";
 import type { ReminderConfig } from "./types";
 
 function envFlag(env: NodeJS.ProcessEnv, name: string, defaultValue: boolean): boolean {
@@ -107,9 +108,7 @@ export function isExcludedReminderEmail(
   email: string | null | undefined,
   excludedEmails: string[] = DEFAULT_INTERNAL_REMINDER_EXCLUSIONS,
 ): boolean {
-  const normalized = email?.trim().toLowerCase();
-  if (!normalized) return false;
-  return excludedEmails.includes(normalized);
+  return isExcludedFromAutomatedCustomerEmail(email, excludedEmails);
 }
 
 /** Defaults keep production silent until every flag is explicitly approved. */

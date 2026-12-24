@@ -22,6 +22,7 @@ import {
   type SendLanguageMode,
 } from "@/lib/email-campaigns/send-language";
 import { classifyCampaignRecipientDelivery } from "@/lib/email-campaigns/marketing-consent";
+import { isInternalTestAccountEmail } from "@/lib/internal-accounts";
 import { runSequentialSends, type SendMode } from "@/lib/email-campaigns/send-queue";
 import {
   claimCampaignSendLease,
@@ -57,6 +58,7 @@ export async function sendToRecipient(
     skipIfAlreadySent?: boolean;
     enforceMarketingConsent?: boolean;
     sendLanguageMode?: SendLanguageMode;
+    allowInternalTestRecipient?: boolean;
   },
 ): Promise<{
   ok: boolean;
@@ -74,6 +76,22 @@ export async function sendToRecipient(
       ok: true,
       skipped: true,
       reason: "already_sent",
+      email: packed.recipient.email as string,
+      smtpCalled: false,
+    };
+  }
+
+  if (!options?.allowInternalTestRecipient && isInternalTestAccountEmail(packed.recipient.email as string)) {
+    await recordSendResult({
+      campaignId: packed.campaign.id as string,
+      recipientId,
+      ok: false,
+      reason: "internal_address",
+    });
+    return {
+      ok: false,
+      skipped: true,
+      reason: "internal_address",
       email: packed.recipient.email as string,
       smtpCalled: false,
     };
@@ -212,6 +230,7 @@ export async function sendToRecipient(
     recipientName: packed.recipient.display_name as string | null,
     locale: sendLanguage,
     userId: "user_id" in packed.recipient ? (packed.recipient.user_id as string | null) : null,
+    audience: options?.allowInternalTestRecipient ? "internal" : undefined,
   });
 
   await recordSendResult({
@@ -264,7 +283,7 @@ export async function sendTestCampaign(
   const failures: Array<{ email?: string; reason: string }> = [];
   const deliveries: Array<{ email?: string; language?: string; subject?: string; template?: "ET" | "EN" | "RU" }> = [];
   for (const id of recipientIds) {
-    const result = await sendToRecipient(id, { sendLanguageMode: mode });
+    const result = await sendToRecipient(id, { sendLanguageMode: mode, allowInternalTestRecipient: true });
     if (result.ok) {
       sent += 1;
       deliveries.push({

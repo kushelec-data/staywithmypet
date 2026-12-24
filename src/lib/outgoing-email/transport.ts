@@ -12,6 +12,7 @@ import {
 } from "@/lib/profile-completion-reminders/smtp-outcome";
 import { archiveAcceptedMessage } from "./archive";
 import { classifyAudience } from "./classify";
+import { shouldBlockAutomatedCustomerSend } from "@/lib/internal-accounts";
 import { recordOutgoingEmail } from "./log";
 import { stripSensitiveEmailContent } from "./sanitize";
 import { deliveryStatusFromSmtpOutcome } from "./status";
@@ -59,6 +60,20 @@ export async function sendTrackedSmtp(input: TrackedSmtpInput): Promise<Reminder
   const smtp = readSmtpConfig();
   const uniqueKey = input.uniqueKey;
   const audience = classifyAudience(input.to, input.audience);
+  if (
+    shouldBlockAutomatedCustomerSend({
+      email: input.to,
+      category: input.category,
+      uniqueKey: input.uniqueKey,
+      audience: input.audience,
+    })
+  ) {
+    return {
+      outcome: "failed_before_acceptance",
+      reason: "rejected",
+      error: "internal_address",
+    };
+  }
   const subject = stripSensitiveEmailContent(input.subject);
   const html = stripSensitiveEmailContent(input.html);
   const text = stripSensitiveEmailContent(input.text);
